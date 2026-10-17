@@ -58,8 +58,6 @@ public class RichiTableState {
 	public final int[] aiFlows = new int[4];
 	/** 明牌（默认关）：关时参战雀士看不到他人手牌牌面（打出/推倒后可见），显示未知牌面；观战者始终可见全部 */
 	public boolean openHand = false;
-	/** 观战是否显示牌局内容（默认开）：开时 8 格内观战者也被打开和牌/结算界面并收到聊天播报 */
-	public boolean spectatorShow = true;
 	/** 当前回合截止时刻（游戏刻，0 = 无计时）；超时自动摸切 */
 	public long turnDeadline;
 	/** 当前回合限时长（刻）：短考 5s（每回合重置）；进入长考后 = 长考银行剩余 */

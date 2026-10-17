@@ -437,8 +437,9 @@ public final class FeralBedrockPlayerAnimator {
 		if (FeralFormManager.isInStatue(entity)) {
 			return false;
 		}
-		// 整体替换模型形态（如文鳐）不叼嘴：物品绑定到模型的 right_item/left_item 骨骼
-		if (FeralFormManager.getForm(entity).getWholeModelLayer() != null) {
+		// 纯鱼形（文鳐）不叼嘴：物品绑定到模型的 right_item/left_item 骨骼（鱼身对应位置）
+		mcr.murmol.feral.FeralForm form = FeralFormManager.getForm(entity);
+		if (form.getWholeModelLayer() != null || form == mcr.murmol.feral.FeralForms.WENYAO) {
 			return false;
 		}
 		// 客户端配置 feralItemsAllInMouth：所有手持物品（含工具、副手）统一叼在嘴部

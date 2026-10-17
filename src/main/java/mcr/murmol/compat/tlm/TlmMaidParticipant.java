@@ -143,7 +143,10 @@ public final class TlmMaidParticipant implements MahjongParticipant {
 			return;
 		if (!maid.level().dimension().equals(s.dim()))
 			return; // 跨维度：由 tickLevel 统一清理
-		maid.moveTo(s.pos(), s.yaw(), maid.getXRot());
+		// 归位：水平钉到站位 x/z；竖直落定到脚下实际表面（从当前高度向下找最近可站立面），
+		// 避免悬空（被顶起/站位下无支撑时自然落到实际地面/平台），不再保持悬空导致一直坠落动画
+		double ground = groundBelow(maid.level(), s.pos().x, s.pos().z, maid.getY());
+		maid.moveTo(s.pos().x, ground, s.pos().z, s.yaw(), maid.getXRot());
 		maid.yBodyRot = s.yaw();
 		maid.yHeadRot = s.yaw();
 		if (s.game())
@@ -151,6 +154,18 @@ public final class TlmMaidParticipant implements MahjongParticipant {
 		maid.getNavigation().stop();
 		maid.setDeltaMovement(Vec3.ZERO);
 		maid.setJumping(false);
+		maid.fallDistance = 0; // 落定：清零下落距离，避免渲染持续的坠落姿态
+	}
+
+	/** 该 (x,z) 处从 fromY 向下最近的可站立表面高度（第一个 blocksMotion 方块顶面）；无则返回 fromY（保持原位） */
+	private static double groundBelow(net.minecraft.world.level.Level level, double x, double z, double fromY) {
+		for (int y = net.minecraft.util.Mth.floor(fromY); y >= level.getMinBuildHeight(); y--) {
+			net.minecraft.world.level.block.state.BlockState bs = level.getBlockState(
+					new net.minecraft.core.BlockPos.MutableBlockPos(x, y, z));
+			if (!bs.isAir() && bs.blocksMotion())
+				return y + 1.0;
+		}
+		return fromY;
 	}
 
 	/** 对局钉位期间看向牌桌中心点的俯角（度；中心低于视线为正 = 向下看；找不到牌桌则保持原俯角） */

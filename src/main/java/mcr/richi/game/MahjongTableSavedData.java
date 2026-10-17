@@ -24,8 +24,13 @@ public final class MahjongTableSavedData extends SavedData {
 	/** 原点 "x,y,z" → 该桌设置 */
 	private final Map<String, Entry> tables = new HashMap<>();
 
+	/** 每玩家角色语音（UUID → voiceId；全局跨桌持久化，空串 = 关闭） */
+	private final Map<String, String> playerVoices = new HashMap<>();
+
+	private static final String VOICES_KEY = "player_voices";
+
 	/** 一张风盘的可持久化设置（RichiTableState 中对应字段的快照） */
-	public record Entry(int gameType, int thinkIdx, int aiSpeedIdx, boolean openHand, boolean spectatorShow,
+	public record Entry(int gameType, int thinkIdx, int aiSpeedIdx, boolean openHand,
 			boolean[] reservedAI, String[] avatarModes) {
 	}
 
@@ -50,8 +55,7 @@ public final class MahjongTableSavedData extends SavedData {
 			String m = st.aiAvatarModes[i];
 			modes[i] = m == null ? "" : m;
 		}
-		tables.put(key(origin), new Entry(st.gameType, st.thinkIdx, st.aiSpeedIdx, st.openHand, st.spectatorShow,
-				reserved, modes));
+		tables.put(key(origin), new Entry(st.gameType, st.thinkIdx, st.aiSpeedIdx, st.openHand, reserved, modes));
 		setDirty();
 	}
 
@@ -64,16 +68,38 @@ public final class MahjongTableSavedData extends SavedData {
 		st.thinkIdx = e.thinkIdx();
 		st.aiSpeedIdx = e.aiSpeedIdx();
 		st.openHand = e.openHand();
-		st.spectatorShow = e.spectatorShow();
 		for (int i = 0; i < 4; i++) {
 			st.reservedAI[i] = e.reservedAI()[i];
 			st.aiAvatarModes[i] = e.avatarModes()[i];
 		}
 	}
 
+	/** 玩家当前角色语音 id（无则 null） */
+	public String getVoice(String uuid) {
+		return playerVoices.get(uuid);
+	}
+
+	/** 设置玩家角色语音（空串 = 关闭）；跨桌全局持久化 */
+	public void setVoice(String uuid, String voiceId) {
+		if (voiceId == null || voiceId.isEmpty())
+			playerVoices.remove(uuid);
+		else
+			playerVoices.put(uuid, voiceId);
+		setDirty();
+	}
+
 	private static MahjongTableSavedData load(CompoundTag tag, HolderLookup.Provider registries) {
 		MahjongTableSavedData data = new MahjongTableSavedData();
 		for (String k : tag.getAllKeys()) {
+			if (k.equals(VOICES_KEY)) {
+				ListTag voices = tag.getList(k, Tag.TAG_STRING);
+				for (int i = 0; i < voices.size(); i++) {
+					String[] kv = voices.getString(i).split("=", 2);
+					if (kv.length == 2 && !kv[1].isEmpty())
+						data.playerVoices.put(kv[0], kv[1]);
+				}
+				continue;
+			}
 			CompoundTag t = tag.getCompound(k);
 			boolean[] reserved = new boolean[4];
 			int mask = t.getInt("r");
@@ -84,7 +110,7 @@ public final class MahjongTableSavedData extends SavedData {
 			for (int i = 0; i < 4 && i < list.size(); i++)
 				modes[i] = list.getString(i);
 			data.tables.put(k, new Entry(t.getInt("g"), t.getInt("t"), t.getInt("s"), t.getBoolean("o"),
-					t.getBoolean("v"), reserved, modes));
+					reserved, modes));
 		}
 		return data;
 	}
@@ -98,7 +124,6 @@ public final class MahjongTableSavedData extends SavedData {
 			t.putInt("t", en.thinkIdx());
 			t.putInt("s", en.aiSpeedIdx());
 			t.putBoolean("o", en.openHand());
-			t.putBoolean("v", en.spectatorShow());
 			int mask = 0;
 			ListTag list = new ListTag();
 			for (int i = 0; i < 4; i++) {
@@ -110,6 +135,10 @@ public final class MahjongTableSavedData extends SavedData {
 			t.put("a", list);
 			tag.put(e.getKey(), t);
 		}
+		ListTag voices = new ListTag();
+		for (Map.Entry<String, String> e : playerVoices.entrySet())
+			voices.add(StringTag.valueOf(e.getKey() + "=" + e.getValue()));
+		tag.put(VOICES_KEY, voices);
 		return tag;
 	}
 }

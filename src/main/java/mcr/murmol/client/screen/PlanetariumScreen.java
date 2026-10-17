@@ -26,9 +26,9 @@ public class PlanetariumScreen extends Screen {
 	private static final int W = 360;
 	private static final int H = 260;
 	private static final int SIDEBAR_W = 120;
-	private static final int ROW_H = 11;
-	private static final int CAT_H = 12;
-	private static final int ICON_TEXT_GAP = 26; // 图标到文字的间距（加宽）
+	private static final int ROW_H = 14;
+	private static final int CAT_H = 15;
+	private static final int ICON_TEXT_GAP = 26; // 图标到文字的间距
 
 	private final List<CategoryNode> nodes = new ArrayList<>();
 	private static String lastEntryId = null;
@@ -140,13 +140,13 @@ public class PlanetariumScreen extends Screen {
 					if (rowHover) hoverRowY = sy;
 					// 选中/悬停背景
 					if (selected) {
-						g.fill(ox + 2, sy - 1, ox + SIDEBAR_W - 2, sy + ROW_H, 0x66FFAA00);
+						g.fill(ox + 2, sy, ox + SIDEBAR_W - 2, sy + ROW_H, 0x66FFAA00);
 					} else if (rowHover) {
-						g.fill(ox + 2, sy - 1, ox + SIDEBAR_W - 2, sy + ROW_H, 0x33FFFFFF);
+						g.fill(ox + 2, sy, ox + SIDEBAR_W - 2, sy + ROW_H, 0x33FFFFFF);
 					}
 					// 图标
 					ItemStack iconStack = resolveIcon(entry.icon);
-					if (!iconStack.isEmpty()) g.renderItem(iconStack, ox + 4, sy - 1);
+					if (!iconStack.isEmpty()) g.renderItem(iconStack, ox + 4, sy + 1);
 					// 文字
 					int textColor = selected ? 0xFFFFFF : (rowHover ? 0xEEEEEE : 0xCCCCCC);
 					String title = entry.title;
@@ -207,7 +207,7 @@ public class PlanetariumScreen extends Screen {
 		} else if (entry.isItem()) {
 			renderItemContent(g, entry, cx, bodyY, cw);
 		} else {
-			List<MarkdownLine> lines = parseMarkdown(entry.text, cw - 4);
+			List<MarkdownLine> lines = parseMarkdown(entry.text, cw - 16);
 			contentMaxScroll = Math.max(0, lines.size() * 11 - (cBot - bodyY));
 			int by = bodyY - contentScroll;
 			for (var line : lines) {
@@ -279,7 +279,7 @@ public class PlanetariumScreen extends Screen {
 		int textTop = ay + attrH + 6;
 		int textBottom = contentBottom();
 		String body = biographyTab ? entry.biography : entry.text;
-		List<MarkdownLine> lines = parseMarkdown(body, cw - 4);
+		List<MarkdownLine> lines = parseMarkdown(body, cw - 56);
 		contentMaxScroll = Math.max(0, lines.size() * 11 - (textBottom - textTop));
 		int by = textTop - contentScroll;
 		// 正文区域单独裁剪（在属性面板下方）
@@ -299,29 +299,27 @@ public class PlanetariumScreen extends Screen {
 	private void renderItemContent(GuiGraphics g, PlanetariumEntry entry, int cx, int cy, int cw) {
 		var font = this.font;
 
-		if (!entry.craftingPattern.isEmpty()) {
-			String[] rows = entry.craftingPattern.split("\n");
-			int gridX = cx + cw - 60;
+		if (entry.recipe.length > 0) {
+			int gridCols = 0;
+			for (var row : entry.recipe) gridCols = Math.max(gridCols, row.length);
+			int gridX = cx + cw - gridCols * 18 - 4;
 			int gridY = cy;
 			g.drawString(font, "合成", gridX, gridY - 10, 0x88DDFF, false);
-			Map<Character, String> keyMap = parseCraftingKey(entry.craftingKey);
-			for (int r = 0; r < rows.length && r < 3; r++) {
-				String row = rows[r];
-				for (int c = 0; c < row.length() && c < 3; c++) {
-					char ch = row.charAt(c);
+			for (int r = 0; r < entry.recipe.length; r++) {
+				for (int c = 0; c < entry.recipe[r].length; c++) {
 					int px = gridX + c * 18;
 					int py = gridY + r * 18;
 					g.fill(px, py, px + 16, py + 16, 0xFF111122);
-					if (ch != ' ') {
-						String itemId = keyMap.get(ch);
-						ItemStack stack = resolveIcon(itemId != null ? itemId : "");
+					String itemId = entry.recipe[r][c];
+					if (itemId != null && !itemId.isEmpty()) {
+						ItemStack stack = resolveIcon(itemId);
 						if (!stack.isEmpty()) g.renderItem(stack, px, py);
 					}
 				}
 			}
 		}
 
-		List<MarkdownLine> lines = parseMarkdown(entry.text, cw - 4);
+		List<MarkdownLine> lines = parseMarkdown(entry.text, cw - 80);
 		int textY = cy;
 		int textBottom = contentBottom();
 		contentMaxScroll = Math.max(0, lines.size() * 11 - (textBottom - textY));
@@ -447,18 +445,6 @@ public class PlanetariumScreen extends Screen {
 		StringBuilder sb = new StringBuilder();
 		fcs.accept((index, style, cp) -> { sb.appendCodePoint(cp); return true; });
 		return Component.literal(sb.toString());
-	}
-
-	private Map<Character, String> parseCraftingKey(String json) {
-		Map<Character, String> map = new java.util.HashMap<>();
-		try {
-			var obj = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
-			for (var e : obj.entrySet()) {
-				String k = e.getKey();
-				if (!k.isEmpty()) map.put(k.charAt(0), e.getValue().getAsString());
-			}
-		} catch (Exception ignored) {}
-		return map;
 	}
 
 	@Override

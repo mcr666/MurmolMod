@@ -86,12 +86,11 @@ public class FeralFormModels {
 		bakeBodyModel(event, "komainu", KomainuModel.class);
 		bakeBodyModel(event, "ferocious", mcr.murmol.client.model.FerociousModel.class);
 		bakeBodyModel(event, "dark_fury", mcr.murmol.client.model.DarkFuryModel.class);
+		bakeBodyModel(event, "wen_yao", mcr.murmol.client.model.WenYaoModel.class);
 
 		bakeTailModel(event, "spring_flower_tail", Modelfurtals.class);
 		bakeTailModel(event, "chen_huang_tail", ModelCHtail.class);
 		bakeTailModel(event, "moss_beast_tail", Modelleaftail.class);
-
-		bakeWholeModel(event, "wen_yao");
 	}
 
 	/** 烘焙整体替换模型（如文鳐纯鱼形）的根骨骼，不做 PlayerModel 包装 */

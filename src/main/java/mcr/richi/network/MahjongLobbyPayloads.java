@@ -28,23 +28,24 @@ public class MahjongLobbyPayloads {
 	/** 客户端缓存：原点（打包 long）→ 最近一次 Sync */
 	public static final java.util.Map<Long, LobbySync> CLIENT_SYNC = new java.util.HashMap<>();
 
-	/** 座位/队列状态快照（客户端只读）；seatFlows：AI 座位流派索引，非 AI = -1；thinkIdx：思考时间档位；aiSpeedIdx：AI 速度档 */
+	/** 座位/队列状态快照（客户端只读）；seatFlows：AI 座位流派索引，非 AI = -1；thinkIdx：思考时间档位；aiSpeedIdx：AI 速度档；
+	 * ownVoice：收件人自己当前的角色语音 id（个人设置界面显示）；seatVoices：各座玩家角色语音 id（他人语音可见，用于对局播报） */
 	public record LobbySync(int phase, String[] seatNames, boolean[] seatAI,
 			List<String> queueNames, boolean canManage, int gameType, int voteCount,
-			boolean openHand, boolean spectatorShow, String[] seatAvatarModes, int[] seatFlows, int thinkIdx,
-			int aiSpeedIdx) {
+			boolean openHand, String[] seatAvatarModes, int[] seatFlows, int thinkIdx,
+			int aiSpeedIdx, String ownVoice, String[] seatVoices) {
 	}
 
 	/** C→S 动作类型 */
 	public static final int ACT_JOIN_QUEUE = 0, ACT_LEAVE_QUEUE = 1, ACT_START = 2,
 			ACT_ADD_AI = 3, ACT_REMOVE_AI = 4, ACT_KICK = 5, ACT_SET_TYPE = 6, ACT_CLEAR = 7,
 			ACT_VOTE_END = 8, ACT_SET_OPEN = 10, ACT_SET_AVATAR_SEAT = 12, ACT_SET_THINK = 13, ACT_SET_SPEED = 14,
-			ACT_SET_AVATAR_STYLE = 15, ACT_SET_SPECTATOR = 16;
+			ACT_SET_AVATAR_STYLE = 15;
 
 	public record SyncMessage(long originPacked, int phase, List<String> seatNames, int aiMask,
 			List<String> queueNames, boolean canManage, int gameType, int voteCount,
-			boolean openHand, boolean spectatorShow, List<String> seatAvatarModes, List<Integer> seatFlows,
-			int thinkIdx, int aiSpeedIdx) implements CustomPacketPayload {
+			boolean openHand, List<String> seatAvatarModes, List<Integer> seatFlows,
+			int thinkIdx, int aiSpeedIdx, String ownVoice, List<String> seatVoices) implements CustomPacketPayload {
 		public static final Type<SyncMessage> TYPE = new Type<>(
 				ResourceLocation.fromNamespaceAndPath(MurmolMod.MODID, "richi_lobby_sync"));
 
@@ -71,11 +72,17 @@ public class MahjongLobbyPayloads {
 					int[] seatFlows = new int[4];
 					for (int i = 0; i < 4; i++)
 						seatFlows[i] = message.seatFlows().get(i);
+					String[] seatVoices = new String[4];
+					for (int i = 0; i < 4; i++)
+						seatVoices[i] = message.seatVoices().get(i);
 					CLIENT_SYNC.put(message.originPacked(),
 							new LobbySync(message.phase(), names, ai, message.queueNames(),
 									message.canManage(), message.gameType(), message.voteCount(),
-									message.openHand(), message.spectatorShow(), seatModes, seatFlows,
-									message.thinkIdx(), message.aiSpeedIdx()));
+									message.openHand(), seatModes, seatFlows,
+									message.thinkIdx(), message.aiSpeedIdx(), message.ownVoice(), seatVoices));
+					// 对局开始：确保入座玩家语音已下载到本地缓存（幂等，仅缺时下载）
+					if (message.phase() == mcr.richi.game.RichiTableState.PHASE_PLAYING)
+						mcr.richi.voice.VoiceClient.onGameStart(message.originPacked());
 				});
 			}
 		}
@@ -150,7 +157,6 @@ public class MahjongLobbyPayloads {
 		buf.writeVarInt(msg.gameType());
 		buf.writeVarInt(msg.voteCount());
 		buf.writeBoolean(msg.openHand());
-		buf.writeBoolean(msg.spectatorShow());
 		for (int i = 0; i < 4; i++) {
 			String mode = msg.seatAvatarModes().get(i);
 			buf.writeUtf(mode == null ? "" : mode, 32);
@@ -159,6 +165,12 @@ public class MahjongLobbyPayloads {
 			buf.writeVarInt(msg.seatFlows().get(i));
 		buf.writeVarInt(msg.thinkIdx());
 		buf.writeVarInt(msg.aiSpeedIdx());
+		String ownVoice = msg.ownVoice();
+		buf.writeUtf(ownVoice == null ? "" : ownVoice, 64);
+		for (int i = 0; i < 4; i++) {
+			String v = msg.seatVoices().get(i);
+			buf.writeUtf(v == null ? "" : v, 64);
+		}
 	}
 
 	private static SyncMessage readSync(RegistryFriendlyByteBuf buf) {
@@ -176,20 +188,26 @@ public class MahjongLobbyPayloads {
 		int gameType = buf.readVarInt();
 		int voteCount = buf.readVarInt();
 		boolean openHand = buf.readBoolean();
-		boolean spectatorShow = buf.readBoolean();
 		List<String> seatModes = new ArrayList<>(4);
 		for (int i = 0; i < 4; i++)
 			seatModes.add(buf.readUtf(32));
 		List<Integer> seatFlows = new ArrayList<>(4);
 		for (int i = 0; i < 4; i++)
 			seatFlows.add(buf.readVarInt());
+		int thinkIdx = buf.readVarInt();
+		int aiSpeedIdx = buf.readVarInt();
+		String ownVoice = buf.readUtf(64);
+		List<String> seatVoices = new ArrayList<>(4);
+		for (int i = 0; i < 4; i++)
+			seatVoices.add(buf.readUtf(64));
 		return new SyncMessage(origin, phase, seats, aiMask, queue, canManage, gameType, voteCount,
-				openHand, spectatorShow, seatModes, seatFlows, buf.readVarInt(), buf.readVarInt());
+				openHand, seatModes, seatFlows, thinkIdx, aiSpeedIdx, ownVoice, seatVoices);
 	}
 
 	public static void register() {
 		MurmolMod.addNetworkMessage(SyncMessage.TYPE, SyncMessage.STREAM_CODEC, SyncMessage::handleData);
 		MurmolMod.addNetworkMessage(ActionMessage.TYPE, ActionMessage.STREAM_CODEC, ActionMessage::handleData);
 		MurmolMod.addNetworkMessage(OpenMessage.TYPE, OpenMessage.STREAM_CODEC, OpenMessage::handleData);
+		mcr.richi.network.VoicePayloads.register();
 	}
 }

@@ -17,6 +17,8 @@ public class MurmolModConfig {
 	public static final ModConfigSpec.BooleanValue SPECTATOR_OPEN_HANDS;
 	/** 麻雀对局 AI 形象姿态：true=站立（默认站立动画），false=骑乘坐姿（现有潜行动作，默认） */
 	public static final ModConfigSpec.BooleanValue MAHJONG_AVATAR_STANDING;
+	/** 麻雀观战是否显示牌局内容：true=桌心 8 格内观战者也会被打开和牌/结算界面并收到牌局聊天（默认开），false=观战者仅旁观 */
+	public static final ModConfigSpec.BooleanValue SPECTATOR_SHOW_TABLE;
 	/** 兽形变形时手持物品位置：true=全部统一叼在嘴部，false=按类别（非工具叼嘴、工具绑手臂，默认） */
 	public static final ModConfigSpec.BooleanValue FERAL_ITEMS_ALL_IN_MOUTH;
 
@@ -40,6 +42,9 @@ public class MurmolModConfig {
 		MAHJONG_AVATAR_STANDING = builder
 				.comment("Mahjong AI avatar pose: true = standing (default standing animation), false = riding crouch pose. Default: false")
 				.define("mahjongAvatarStanding", false);
+		SPECTATOR_SHOW_TABLE = builder
+				.comment("Mahjong spectator shows table content: when true, spectators within 8 blocks of the table are also shown the win/settlement screens and table chat. Default: true")
+				.define("spectatorShowTable", true);
 		FERAL_ITEMS_ALL_IN_MOUTH = builder
 				.comment("Feral form held-item rendering: true = all held items rendered in the mouth, false = by category (non-tools in mouth, tools bound to arms). Default: false")
 				.define("feralItemsAllInMouth", false);

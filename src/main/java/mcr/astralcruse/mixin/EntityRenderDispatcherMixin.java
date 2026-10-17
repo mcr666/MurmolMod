@@ -22,10 +22,13 @@ public class EntityRenderDispatcherMixin {
 
 	@WrapMethod(method = "getRenderer(Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/client/renderer/entity/EntityRenderer;")
 	private EntityRenderer<?> astralCruse$overridePlayerRenderer(Entity entity, Operation<EntityRenderer<?>> original) {
+		EntityRenderer<?> renderer = original.call(entity);
+		// YSM 联动：该玩家已由 YSM 渲染时，本项目不再把渲染器偷换为自己的整体替换模型
 		if (entity instanceof AbstractClientPlayer player
-				&& FeralFormManager.getForm(player).getWholeModelPart() != null) {
+				&& FeralFormManager.getForm(player).getWholeModelPart() != null
+				&& !mcr.murmol.compat.YsmCompat.isYsmRenderer(renderer)) {
 			return FeralFormModels.getWenyaoRenderer(FeralFormModels.isSlim(player));
 		}
-		return original.call(entity);
+		return renderer;
 	}
 }

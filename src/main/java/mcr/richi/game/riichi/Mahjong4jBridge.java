@@ -243,9 +243,11 @@ public final class Mahjong4jBridge {
 				han -= open ? NormalYaku.SANANKO.getKuisagari() : NormalYaku.SANANKO.getHan();
 			}
 			// 平和规则：听坎张/边张/单骑不算平和（mahjong4j 不校验听形）——存在两面听分解才成立
+			boolean pinfuRevoked = false;
 			if (names.contains(NormalYaku.PINFU.name()) && !hasRyanmenDecomposition(handWithWinTile)) {
 				names.remove(NormalYaku.PINFU.name());
 				han -= open ? NormalYaku.PINFU.getKuisagari() : NormalYaku.PINFU.getHan();
+				pinfuRevoked = true;
 			}
 			if (han <= 0)
 				return new WinResult(false, false, 0, 0, names, ScoreVal.ZERO);
@@ -255,6 +257,8 @@ public final class Mahjong4jBridge {
 				han += fullComp[doraTile.ordinal()];
 			// 符数取整：Mahjong4j 的 getFu() 可能返回未取整值（如 22/24），非法符会导致计分异常被吞
 			int rawFu = Math.max(player.getFu(), 20);
+			if (pinfuRevoked)
+				rawFu += tsumo ? 4 : 2; // 撤销平和后补回被抵消的自摸符(2)与听牌符(2：坎张/边张/单骑)
 			int fu = rawFu == 25 ? 25 : (rawFu + 9) / 10 * 10;
 			// 副露底符 30：含明副露（非暗杠）的手牌不存在 20 符（喰い平和等按 30 计）
 			if (melds.stream().anyMatch(f -> f.type != Fuuro.Type.ANKAN) && fu < 30)
@@ -326,10 +330,12 @@ public final class Mahjong4jBridge {
 			i++;
 		if (i == 34)
 			return pairUsed; // 全部牌恰好分解为 4 顺子 + 1 对子
-		// 对子分支：若对子含和牌张 = 单骑听，此分支必不两面；用对子后剩余同种牌仍可作顺子开头，故从 i 继续
+		// 对子分支：对子即雀头。若该牌仅 2 张且含和牌张 = 单骑听，此分支必不两面；
+		// 但该牌 ≥3 张时雀头可用非和牌张、和牌张可归入顺子，仍可能是两面，放行并交由递归验证
 		if (!pairUsed && comp[i] >= 2) {
+			boolean jantoOk = i != winOrd || comp[i] >= 3;
 			comp[i] -= 2;
-			boolean ok = i != winOrd && ryanmenSearch(comp, winOrd, i, true);
+			boolean ok = jantoOk && ryanmenSearch(comp, winOrd, i, true);
 			comp[i] += 2;
 			if (ok)
 				return true;

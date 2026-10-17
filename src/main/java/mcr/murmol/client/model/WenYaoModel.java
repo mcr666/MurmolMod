@@ -16,9 +16,10 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
 /**
- * 文鳐（WenYao）形态整体替换模型。层位置与 WenyaoForm 的 wholeModelLayer（murmol/wen_yao）一致。
- * 纯鱼形模型，不包装 PlayerModel：渲染时直接取消原版玩家模型，
- * 由 FeralFormRenderer 渲染本模型根骨骼并驱动 fish_idle/fish_moving_land/fish_moving_swim/fish_flying 动画。
+ * 文鳐（WenYao）形态模型。层位置与 WenyaoForm 的 bodyLayer（murmol/wen_yao）一致。
+ * 已并入标准 body 形态管线：与其他形态一样经 bakeBodyModel 包装为 PlayerModel 后，
+ * 由 FeralFormRenderer.renderHumanoid 渲染；鱼形态专属动画（fish_idle/fish_moving_land/
+ * fish_moving_swim/fish_flying）在标准管线内由 FeralFormRenderer 的 applyWenyaoAnimation 钩子应用。
  */
 public class WenYaoModel<T extends Entity> extends EntityModel<T> {
 
@@ -26,9 +27,24 @@ public class WenYaoModel<T extends Entity> extends EntityModel<T> {
 			ResourceLocation.fromNamespaceAndPath("murmol", "wen_yao"), "main");
 
 	private final ModelPart body;
+	/** PlayerModel 包装所需六骨骼。纯鱼形适配：torso 指向鱼身；head/legs 用空部件（鱼头随 body 子树整体渲染，避免二次渲染）；arms 指向鱼的 left_item/right_item 挂点骨骼（手持物品绑定到鱼身对应位置） */
+	private final ModelPart torso;
+	private final ModelPart head;
+	private final ModelPart left_arm;
+	private final ModelPart right_arm;
+	private final ModelPart left_leg;
+	private final ModelPart right_leg;
 
 	public WenYaoModel(ModelPart root) {
 		this.body = root.getChild("body");
+		this.torso = this.body;
+		this.head = new ModelPart(java.util.Collections.emptyList(), java.util.Collections.emptyMap());
+		ModelPart leftItem = mcr.astralcruse.client.animation.FeralBedrockPlayerAnimator.findBone(this.body, "left_item");
+		ModelPart rightItem = mcr.astralcruse.client.animation.FeralBedrockPlayerAnimator.findBone(this.body, "right_item");
+		this.left_arm = leftItem != null ? leftItem : new ModelPart(java.util.Collections.emptyList(), java.util.Collections.emptyMap());
+		this.right_arm = rightItem != null ? rightItem : new ModelPart(java.util.Collections.emptyList(), java.util.Collections.emptyMap());
+		this.left_leg = new ModelPart(java.util.Collections.emptyList(), java.util.Collections.emptyMap());
+		this.right_leg = new ModelPart(java.util.Collections.emptyList(), java.util.Collections.emptyMap());
 	}
 
 	public static LayerDefinition createBodyLayer() {

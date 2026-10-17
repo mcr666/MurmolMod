@@ -120,6 +120,11 @@ public abstract class FeralItemInHandLayerMixin<T extends LivingEntity, M extend
 		if (!form.isFeral()) {
 			return;
 		}
+		// 文鳐纯鱼形：不显示手持物品（无人类手臂，物品不绑定到鱼挂点）
+		if (form == mcr.murmol.feral.FeralForms.WENYAO) {
+			ci.cancel();
+			return;
+		}
 		boolean leftHanded = arm == HumanoidArm.LEFT;
 		PlayerModel<?> feralModel = form.getBodyModel();
 		ModelPart bindPart;

@@ -79,6 +79,10 @@ public final class MahjongTableClient {
 	private static final Map<Long, Map<Integer, Avatar>> AVATARS = new HashMap<>();
 	/** 随机模式未揭示的盔甲架占位（等待阶段，桌边随机位置） */
 	private static final Map<Long, Map<Integer, net.minecraft.world.entity.decoration.ArmorStand>> STANDS = new HashMap<>();
+	/** 各桌牌桌中心（桌 key → 桌心世界坐标），供形象落地后重调视线使用 */
+	private static final Map<Long, Vec3> TABLE_CENTERS = new HashMap<>();
+	/** 各形象上一 tick 是否落地（onGround），用于检测"刚落定"后重调视线 */
+	private static final Map<Avatar, Boolean> AVATAR_GROUND = new HashMap<>();
 	/** 假玩家客户端实体 id 计数（负数且递减，与服务端实体 id 区间隔离） */
 	private static int nextAvatarEntityId = -1_000_000;
 
@@ -136,8 +140,27 @@ public final class MahjongTableClient {
 		SCHEDULED.entrySet().removeIf(e -> e.getValue().isEmpty());
 		// 局终推倒过渡动画：手牌立牌旋转倒下到平躺
 		FALLS.entrySet().removeIf(en -> advanceFall(level, en.getValue()));
-		// AI 假玩家挥手动画：实体 tick 为空，须在此逐 tick 驱动 swingTime 推进、播完复位
+		// AI 假玩家挥手动画：坐姿实体 tick 为空，须在此逐 tick 驱动 swingTime 推进、播完复位；
+		// 站姿已由原版 tick 自行推进。
 		driveAvatarWaves();
+		// 坐姿载具落定：载具有乘客时 aiStep 不自动重力，改由原版碰撞逐 tick 下落落定（站姿原版重力自落）
+		settleAvatars(level);
+		// AI 形象落地后重新对准桌心一次：重力落定瞬间（onGround 由 false→true）重算俯角/朝向
+		for (Map.Entry<Long, Map<Integer, Avatar>> te : AVATARS.entrySet()) {
+			Vec3 center = TABLE_CENTERS.get(te.getKey());
+			if (center == null)
+				continue;
+			for (Avatar a : te.getValue().values()) {
+				net.minecraft.world.entity.Entity g = a.standing() ? a.player() : a.seat();
+				if (g == null || g.isRemoved())
+					continue;
+				boolean ground = g.onGround();
+				Boolean prev = AVATAR_GROUND.get(a);
+				if (prev != null && !prev && ground)
+					lookAtTableCenter(a, center, a.player().position());
+				AVATAR_GROUND.put(a, ground);
+			}
+		}
 	}
 
 	/** 推进单个推倒动画；返回 true 表示动画结束（移出 FALLS） */
@@ -421,6 +444,7 @@ public final class MahjongTableClient {
 		Map<Integer, net.minecraft.world.entity.decoration.ArmorStand> stands = STANDS.computeIfAbsent(key,
 				k -> new HashMap<>());
 		Vec3 center = geom.center();
+		TABLE_CENTERS.put(key, center); // 记录桌心，供形象落地后重调视线
 		boolean waiting = msg.phase() == RichiTableState.PHASE_WAITING;
 		for (int seat = 0; seat < 4; seat++) {
 			String form = orEmpty(msg.avatarForms()[seat]);
@@ -442,7 +466,7 @@ public final class MahjongTableClient {
 				removeStand(stands, seat);
 				continue;
 			}
-			// 随机模式等待期占位：桌边随机位置立一个可见盔甲架（不揭示形态）
+			// 随机模式等待期占位：随机选一个座位站位立可见盔甲架（不揭示形态，各占一个随机座位）
 			if (form.equals("stand")) {
 				if (cur != null) {
 					avatars.remove(seat);
@@ -450,9 +474,8 @@ public final class MahjongTableClient {
 				}
 				var stand = stands.get(seat);
 				if (stand == null || stand.isRemoved()) {
-					double ang = level.random.nextDouble() * Math.PI * 2;
-					double r = 1.95 + level.random.nextDouble() * 1.4; // 随机站位向内收 0.25
-					Vec3 p = center.add(Math.cos(ang) * r, 0, Math.sin(ang) * r);
+					int randSeat = level.random.nextInt(4); // 随机分配到某个座位站位
+					Vec3 p = center.add(geom.outs()[randSeat].scale(TableLayout.SEAT_DISTANCE - 0.25));
 					float sy = (float) Math.toDegrees(Math.atan2(-(center.x - p.x), center.z - p.z));
 					var s = new net.minecraft.world.entity.decoration.ArmorStand(
 							net.minecraft.world.entity.EntityType.ARMOR_STAND, level);
@@ -509,8 +532,8 @@ public final class MahjongTableClient {
 
 	/**
 	 * 创建客户端-only 假玩家：注入 PlayerInfo（渲染/皮肤查询）→ 本地写形态附件 → 加入 ClientLevel。
-	 * 玩家 tick 置空（无物理/无 AI）。坐姿模式（默认）：隐形 marker 盔甲架作载具，isPassenger → riding 坐姿；
-	 * 站姿模式（配置开启）：无载具，由 pinAvatar 每包直接钉位，实体为默认站立姿态。
+	 * 站姿模式（配置开启）：无载具，tick 跑原版（真实重力/碰撞自然落定），由 pinAvatar 每包钉水平站位；
+	 * 坐姿模式（默认）：隐形 marker 盔甲架作载具，isPassenger → riding 坐姿，tick 置空，位置由载具维护。
 	 */
 	private static Avatar createAvatar(ClientLevel level, String form, UUID uuid, String name,
 			Vec3 pos, float yaw) {
@@ -520,24 +543,46 @@ public final class MahjongTableClient {
 		if (mc.getConnection() != null)
 			mc.getConnection().playerInfoMap.put(uuid, new PlayerInfo(profile, false));
 		net.minecraft.world.entity.decoration.ArmorStand seat = null;
-		double rideY = pos.y + seatLift(form);
+		double rideY = pos.y + seatLift(form); // 初始置于站位高度，随后由 settleAvatars 用原版碰撞落定到脚下实际表面
 		if (!standing) {
 			seat = new net.minecraft.world.entity.decoration.ArmorStand(
-					net.minecraft.world.entity.EntityType.ARMOR_STAND, level);
+					net.minecraft.world.entity.EntityType.ARMOR_STAND, level) {
+				@Override
+				public boolean isPushable() {
+					return false; // 不被玩家推动
+				}
+				@Override
+				public boolean canBeCollidedWith() {
+					return false; // 不阻挡玩家移动（保留碰撞箱仅用于落定地面）
+				}
+				@Override
+				protected net.minecraft.world.phys.Vec3 getPassengerAttachmentPoint(
+						net.minecraft.world.entity.Entity entity,
+						net.minecraft.world.entity.EntityDimensions dimensions, float f) {
+					// 骑乘点 = 载具上方 0.65 格：玩家中心在此、脚落载具所在表面（坐姿贴地但不沉入）
+					return new net.minecraft.world.phys.Vec3(0.0, 0.65, 0.0);
+				}
+			};
 			seat.setId(--nextAvatarEntityId); // 客户端唯一负数 id
-			seat.setInvisible(true);
-			byte flags = seat.getEntityData().get(net.minecraft.world.entity.decoration.ArmorStand.DATA_CLIENT_FLAGS);
-			seat.getEntityData().set(net.minecraft.world.entity.decoration.ArmorStand.DATA_CLIENT_FLAGS,
-					(byte) (flags | 0x10)); // marker 位：无碰撞箱不渲染
+			seat.setInvisible(true); // 不渲染（不再设 marker 位：marker 无碰撞箱 → 原版重力无法落定、骑乘点异常）
 			seat.setSilent(true);
-			seat.noPhysics = true;
+			seat.noPhysics = false; // 保留碰撞箱供 settleAvatars 用原版碰撞落定（载具有乘客时 aiStep 不自动落定）
 			seat.moveTo(pos.x, rideY, pos.z, yaw, 0.0f);
 			seat.setOldPosAndRot();
 			level.addEntity(seat);
 		}
 		RemotePlayer player = new RemotePlayer(level, profile) {
 			@Override
+			public boolean isControlledByLocalInstance() {
+				return true; // RemotePlayer 默认返回 false，导致 aiStep 不执行重力/碰撞 → 悬空不掉落；强制本地模拟
+			}
+
+			@Override
 			public void tick() {
+				// 站姿：跑原版 tick，受原版重力/碰撞自然落定到地面（真实玩家假人，不会穿方块）；
+				// 坐姿：乘客位置由载具维护，不走物理
+				if (standing)
+					super.tick();
 			}
 
 			@Override
@@ -549,13 +594,13 @@ public final class MahjongTableClient {
 			}
 		};
 		player.setId(--nextAvatarEntityId); // 客户端唯一负数 id
-		player.noPhysics = true;
+		player.noPhysics = false; // 参与碰撞：站姿落到地面/平台而非穿过方块
 		if (!standing) {
 			player.startRiding(seat, true);
 			// 出生即在载具挂点，避免首帧闪现原点；此后位置由 rideTick 维护
 			player.setPos(pos.x, rideY, pos.z);
 		} else {
-			// 站姿：直接放在站位（pinAvatar 对局中持续钉位）
+			// 站姿：初始置于站位高度，随后由原版重力自然下落落定
 			player.setPos(pos.x, pos.y, pos.z);
 		}
 		player.setOldPosAndRot();
@@ -569,14 +614,16 @@ public final class MahjongTableClient {
 
 	/**
 	 * 钉住形象在座位站位（面朝桌心）：坐姿模式更新隐形载具（抬升 SEAT_LIFT），坐标由 rideTick 挂点跟随；
-	 * 站姿模式每包直接把假玩家钉到站位（无载具，y=baseY）。两种模式均同步头身朝向。
+	 * 站姿模式每包把假玩家钉到站位水平 x/z。两种模式均同步头身朝向。
+	 * 竖直：站姿与坐姿均由原版重力自行落定（此处保持当前 y 不干预），载具/假人落到脚下实际表面。
+	 * 水平始终钉住站位 x/z。
 	 */
 	private static void pinAvatar(double baseY, Vec3 pos, float yaw, Avatar avatar) {
 		RemotePlayer player = avatar.player();
 		if (player.isRemoved())
 			return;
 		if (avatar.standing()) {
-			player.moveTo(pos.x, baseY, pos.z, yaw, 0.0f);
+			player.moveTo(pos.x, player.getY(), pos.z, yaw, 0.0f);
 			player.setOldPosAndRot();
 			player.yBodyRot = yaw;
 			player.yBodyRotO = yaw;
@@ -585,7 +632,7 @@ public final class MahjongTableClient {
 			return;
 		}
 		net.minecraft.world.entity.decoration.ArmorStand st = avatar.seat();
-		st.moveTo(pos.x, baseY + seatLift(avatar.form()), pos.z, yaw, 0.0f);
+		st.moveTo(pos.x, st.getY(), pos.z, yaw, 0.0f);
 		st.setOldPosAndRot();
 		st.yBodyRot = yaw;
 		st.yBodyRotO = yaw;
@@ -598,6 +645,7 @@ public final class MahjongTableClient {
 
 	/** 删除假玩家实体（含隐形骑乘载具）；无其他假玩家引用同一档案时清理注入的 PlayerInfo（防标签页/皮肤缓存残留） */
 	private static void removeAvatar(Avatar avatar) {
+		AVATAR_GROUND.remove(avatar); // 清理落地跟踪
 		if (avatar.seat() != null)
 			avatar.seat().discard();
 		avatar.player().discard();
@@ -616,6 +664,7 @@ public final class MahjongTableClient {
 		if (avatars != null)
 			for (Avatar avatar : avatars.values())
 				removeAvatar(avatar);
+		TABLE_CENTERS.remove(key);
 		Map<Integer, net.minecraft.world.entity.decoration.ArmorStand> stands = STANDS.remove(key);
 		if (stands != null)
 			for (var s : stands.values())
@@ -648,12 +697,31 @@ public final class MahjongTableClient {
 	private static void driveAvatarWaves() {
 		for (Map<Integer, Avatar> seats : AVATARS.values()) {
 			for (Avatar a : seats.values()) {
+				if (a.standing())
+					continue; // 站姿：原版 tick 自行推进挥手动画
 				net.minecraft.client.player.RemotePlayer p = a.player();
 				if (p.isRemoved() || !p.swinging)
 					continue;
 				p.swingTime++;
 				if (p.swingTime >= 6)
 					p.swinging = false;
+			}
+		}
+	}
+
+	/** 坐姿载具落定：载具有乘客时 aiStep 不会自动执行重力，改由本处逐 tick 用原版碰撞向下 move，
+	 *  可靠落定到脚下实际表面（不穿方块、不悬空）。站姿由 RemotePlayer 原版重力自行落定，不在此处理。 */
+	private static void settleAvatars(ClientLevel level) {
+		for (Map<Integer, Avatar> seats : AVATARS.values()) {
+			for (Avatar a : seats.values()) {
+				if (a.standing())
+					continue; // 站姿：原版重力自行落定
+				net.minecraft.world.entity.Entity st = a.seat();
+				if (st == null || st.isRemoved())
+					continue;
+				if (!st.onGround()) // 尚未落地：原版碰撞向下移动（受方块支撑即停）
+					st.move(net.minecraft.world.entity.MoverType.SELF, new net.minecraft.world.phys.Vec3(0.0, -0.04, 0.0));
+				st.setOldPosAndRot();
 			}
 		}
 	}

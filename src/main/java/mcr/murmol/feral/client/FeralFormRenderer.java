@@ -152,6 +152,10 @@ public class FeralFormRenderer {
 		if (!form.isFeral())
 			return;
 
+		// YSM 联动：该玩家正由 YSM 渲染时，本项目不渲染自己的兽形模型
+		if (mcr.murmol.compat.YsmCompat.isYsmRendering(player))
+			return;
+
 		// 整体替换形态（如文鳐）已由 WenyaoPlayerRenderer 渲染器偷换接管，本事件不再触发
 		if (form.getWholeModelLayer() != null)
 			return;
@@ -226,6 +230,10 @@ public class FeralFormRenderer {
 		FeralForm form = FeralFormManager.getForm(player);
 		if (!form.isFeral())
 			return;
+		// YSM 联动：该玩家正由 YSM 渲染时，本项目不渲染自己的第一人称兽手
+		// （同时规避下方把活动渲染器强转为 PlayerRenderer 在 YSM 替换渲染器时崩溃）
+		if (mcr.murmol.compat.YsmCompat.isYsmRendering(player))
+			return;
 		// 按形态属性决定是否显示；手动开关可强制显示形态定义中隐藏的手臂
 		if (!form.showFirstPersonArm() && !mcr.murmol.MurmolModConfig.SHOW_HIDDEN_FERAL_ARM.get()) {
 			// 不显示形态手臂时，同时隐藏原版玩家第一人称手臂
@@ -275,7 +283,7 @@ public class FeralFormRenderer {
 		}
 		part.render(event.getPoseStack(),
 				event.getMultiBufferSource().getBuffer(RenderType.armorCutoutNoCull(texture)),
-				event.getPackedLight(), net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
+				event.getPackedLight(), LivingEntityRenderer.getOverlayCoords(player, 0));
 		part.visible = partVisible;
 	}
 
@@ -386,6 +394,10 @@ public class FeralFormRenderer {
 		model.setupAnim(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
 		applyTailAnimation(form, entity, model, limbSwing, limbSwingAmount, ageInTicks);
 		applyBipedAnimation(form, entity, limbSwing, limbSwingAmount, ageInTicks);
+		// 文鳐：并入标准 body 形态管线后，在此保留鱼形态专属动画（fish_idle/fish_flying/fish_moving_swim/fish_moving_land）
+		if (form == mcr.murmol.feral.FeralForms.WENYAO) {
+			applyWenyaoAnimation(form, entity, model.body, limbSwingAmount, ageInTicks, partialTick);
+		}
 		if (entity.hasPose(Pose.SLEEPING)) {
 			Direction direction = entity.getBedOrientation();
 			if (direction != null) {
@@ -409,9 +421,17 @@ public class FeralFormRenderer {
 			part.offsetScale(offset);
 		}
 		boolean firstPerson = isFirstPersonLocalPlayer(entity);
+		// 文鳐鱼形：鱼头在 body 子树内（包装 head 为空部件），第一人称需单独隐藏鱼头骨骼
+		ModelPart wenyaoHeadBone = null;
 		if (firstPerson) {
 			// 第一人称看不到自己的头（相机位于头部位置），隐藏兽身头部
 			model.head.visible = false;
+			if (form == mcr.murmol.feral.FeralForms.WENYAO) {
+				wenyaoHeadBone = FeralBedrockPlayerAnimator.findBone(model.body, "head");
+				if (wenyaoHeadBone != null) {
+					wenyaoHeadBone.visible = false;
+				}
+			}
 		}
 		model.renderToBuffer(poseStack, vertexConsumer, event.getPackedLight(),
 				LivingEntityRenderer.getOverlayCoords(entity, 0));
@@ -422,6 +442,9 @@ public class FeralFormRenderer {
 		}
 		if (firstPerson) {
 			model.head.visible = true; // 恢复共享模型，避免影响第三人称
+			if (wenyaoHeadBone != null) {
+				wenyaoHeadBone.visible = true;
+			}
 		}
 		offset.negate();
 		offsetScale(model, offset);

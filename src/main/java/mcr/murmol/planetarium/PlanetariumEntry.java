@@ -26,8 +26,7 @@ public class PlanetariumEntry {
 	public String biography = "";                        // 传记长文
 
 	// ---- 物品模板 ----
-	public String craftingPattern = ""; // 有序配方网格（如 "GGG\nIRI\n I "）
-	public String craftingKey = "{}";  // key 映射 JSON
+	public String[][] recipe = new String[0][0]; // 合成配方网格（物品 id，空字符串表示空位）
 
 	public boolean isForm()  { return "form".equals(type); }
 	public boolean isItem()  { return "item".equals(type); }

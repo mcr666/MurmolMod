@@ -12,7 +12,7 @@ import net.minecraft.client.model.HierarchicalModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.animation.KeyframeAnimations;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -123,7 +123,7 @@ public class AstralTailArmorRenderer {
 		tailRoot.setupAnim(entity, limbSwing, limbSwingAmount, ageInTicks, 0.0F, 0.0F);
 
 		VertexConsumer buffer = bufferSource.getBuffer(astralTailModel.renderType(ASTRAL_TAIL_TEXTURE));
-		astralTailModel.renderToBuffer(poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY, -1);
+		astralTailModel.renderToBuffer(poseStack, buffer, packedLight, LivingEntityRenderer.getOverlayCoords(entity, 0), -1);
 		poseStack.popPose();
 	}
 }

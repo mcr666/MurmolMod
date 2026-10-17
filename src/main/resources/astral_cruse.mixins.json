@@ -5,6 +5,8 @@
   "mixins": [
     "FeralElytraFlightMixin",
     "FeralPlayerDimensionsMixin",
+    "FeralRideableMixin",
+    "FeralSteeredTravelMixin",
     "PlayerElytraGlideMixin",
     "TargetingConditionsMixin"
   ],

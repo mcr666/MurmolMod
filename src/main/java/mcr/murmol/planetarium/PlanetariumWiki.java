@@ -71,12 +71,18 @@ public final class PlanetariumWiki {
 				JsonArray entryIds = cat.getAsJsonArray("entries");
 				for (var eid : entryIds) {
 					String entryId = eid.getAsString();
-					InputStream eis = resource("entries/" + entryId + ".json");
-					if (eis == null) continue;
-					PlanetariumEntry entry = GSON.fromJson(
-							new InputStreamReader(eis, StandardCharsets.UTF_8), PlanetariumEntry.class);
-					c.entries.add(entry);
-					BY_ID.put(entry.id, entry);
+					try {
+						InputStream eis = resource("entries/" + entryId + ".json");
+						if (eis == null) continue;
+						PlanetariumEntry entry = GSON.fromJson(
+								new InputStreamReader(eis, StandardCharsets.UTF_8), PlanetariumEntry.class);
+						if (entry != null && entry.id != null) {
+							c.entries.add(entry);
+							BY_ID.put(entry.id, entry);
+						}
+					} catch (Exception entryEx) {
+						System.err.println("[Planetarium] 跳过损坏条目: " + entryId + " - " + entryEx.getMessage());
+					}
 				}
 				CATEGORIES.add(c);
 			}

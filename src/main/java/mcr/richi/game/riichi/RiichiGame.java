@@ -57,7 +57,7 @@ public class RiichiGame {
 	private int[] pointsBeforeRound = new int[4];
 	/** 待结算界面全部关闭后播报的聊天行（和牌/流局满贯播报延后到点数变化界面结束） */
 	private String pendingChat = "";
-	/** 本局结算后是否轮庄（庄家输牌 = true；连庄/流局 = false，本场累加） */
+	/** 本局结算后是否轮庄（庄家输牌 / 荒牌流局庄家未听牌 = true；连庄/庄家听牌流局 = false，本场累加） */
 	private boolean roundAdvance;
 	/** 九种九牌宣言窗口（本回合首次摸牌有效；确认后途中流局） */
 	private boolean kyuushuAvailable;
@@ -184,8 +184,11 @@ public class RiichiGame {
 	 *  首局（deal）同时为 AI 座位生成随机形态形象。 */
 	public void deal() {
 		handIndex = 0;
+		// 提前进入对局 + 先解析形象：使本局新形态在 resetHand 的 writeBack 广播前就写入，
+		// 客户端开局即渲染本局形态，避免先显示上一局形态、发牌后才切换
+		st.phase = RichiTableState.PHASE_PLAYING;
+		FengPanBlock.resolveAvatars(level, st); // 形象解析同时分配各 AI 流派（随机模式重掷新形态）
 		resetHand();
-		FengPanBlock.resolveAvatars(level, st); // 形象解析同时分配各 AI 流派（客户端按同步包渲染假玩家）
 		// 形象重解析后刷新 AI 结算名——否则名字停留在构造时的旧形态（随机模式重掷后错位）
 		for (int s = 0; s < 4; s++)
 			if (ps[s].ai && !(st.players[s] != null && st.npcUuids.contains(st.players[s])))
@@ -478,6 +481,7 @@ public class RiichiGame {
 			FengPanBlock.spawnRiichiBurst(level, origin,
 					FengPanBlock.riverTilePos(level, origin, seat, st.riichiRiverIdx[seat]));
 			broadcast(Component.translatable("message.richi.riichi_chat", p.name).getString());
+			voiceEvent(seat, mcr.richi.voice.VoiceEvents.RICH); // 天凤式角色语音：立直宣言
 			// 立直音效：敲铁砧
 			Vec3 c = FengPanBlock.tableCenter(level, origin);
 			level.playSound(null, c.x, c.y, c.z, SoundEvents.ANVIL_USE, SoundSource.PLAYERS, 0.6f, 1.3f);
@@ -855,6 +859,11 @@ public class RiichiGame {
 			startDiscardPhase(seat, false, -1);
 		messageTable("message.richi.called", p.name);
 		broadcast(Component.translatable("message.richi.called_chat", p.name, tileName(calledTile)).getString());
+		// 天凤式角色语音：吃/碰（明杠的杠语音在 finishKong 内播，避免重复）
+		if (type == Fuuro.Type.CHII)
+			voiceEvent(seat, mcr.richi.voice.VoiceEvents.CHI);
+		else if (type == Fuuro.Type.PON)
+			voiceEvent(seat, mcr.richi.voice.VoiceEvents.PON);
 		// 鸣牌音效：吃 = 吃完食物；碰 = 末影珍珠触地；明杠 = 铁砧放置（finishKong 内已放，避免双重）
 		Vec3 c = FengPanBlock.tableCenter(level, origin);
 		if (type != Fuuro.Type.MINKAN) {
@@ -1038,6 +1047,7 @@ public class RiichiGame {
 		writeBack();
 		clearAllOptions();
 		startDiscardPhase(seat, true, rinshan);
+		voiceEvent(seat, mcr.richi.voice.VoiceEvents.KAN); // 天凤式角色语音：杠（暗杠/加杠/明杠统一在此）
 		// 杠音效：铁砧放置
 		Vec3 c = FengPanBlock.tableCenter(level, origin);
 		level.playSound(null, c.x, c.y, c.z, SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.6f, 1.0f);
@@ -1097,7 +1107,7 @@ public class RiichiGame {
 					MahjongSettlementPayload.MODE_HAND_WIN, origin.asLong(), p.name, "ron",
 					describeResult(e.getValue()), csv(full), csvMelds(p), claimTile,
 					p.riichi ? csv(wall.uraIndicatorTiles()) : "", csv(wall.revealedDoras()),
-					buildYakuList(p, full, e.getValue()), e.getValue().han(), e.getValue().fu(), gain,
+					buildYakuList(p, full, e.getValue()), e.getValue().han(), e.getValue().fu(), gain, e.getKey() == dealerSeat(),
 					seatNames(), st.points.clone()));
 			MahjongGameLog.win(level, origin, handIndex + 1, true, e.getKey(), claimDiscarder,
 					String.join("+", e.getValue().yakuNames().stream().map(YakuNames::zh).toList()),
@@ -1110,12 +1120,6 @@ public class RiichiGame {
 				resultBySeat.keySet().stream().mapToInt(Integer::intValue).toArray());
 		// 聊天播报延后：结算界面（含点数变化）全部关闭后再发
 		pendingChat = Component.translatable("message.richi.win_ron", names, details).getString() + " " + pay;
-		// 击飞放铳者：原地垂直向上弹起约 2 格
-		ServerPlayer loser = st.playerOf(level, claimDiscarder);
-		if (loser != null) {
-			loser.setDeltaMovement(0, 0.9, 0);
-			loser.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(loser));
-		}
 	}
 
 	/** 自摸计分 flags：双立直/岭上开花/海底捞月 + 里宝牌 */
@@ -1210,7 +1214,7 @@ public class RiichiGame {
 				MahjongSettlementPayload.MODE_HAND_WIN, origin.asLong(), p.name, "tsumo", describeResult(r),
 				csv(p.hand), csvMelds(p), p.hand.isEmpty() ? -1 : p.hand.get(p.hand.size() - 1),
 				p.riichi ? csv(wall.uraIndicatorTiles()) : "", csv(wall.revealedDoras()),
-				buildYakuList(p, new ArrayList<>(p.hand), r), r.han(), r.fu(), baseTotal, seatNames(),
+				buildYakuList(p, new ArrayList<>(p.hand), r), r.han(), r.fu(), baseTotal, seat == dealerSeat(), seatNames(),
 				st.points.clone()));
 		MahjongGameLog.win(level, origin, handIndex + 1, false, seat, -1,
 				String.join("+", r.yakuNames().stream().map(YakuNames::zh).toList()),
@@ -1383,7 +1387,7 @@ public class RiichiGame {
 			pendingSettlements.add(new MahjongSettlementPayload.Settlement(
 					MahjongSettlementPayload.MODE_HAND_WIN, origin.asLong(), p.name, "nagashi", "流局满贯",
 					csv(p.hand), csvMelds(p), -1, "", csv(wall.revealedDoras()), "流局满贯",
-					0, 0, total, seatNames(), st.points.clone()));
+					0, 0, total, seat == dealerSeat(), seatNames(), st.points.clone()));
 		}
 		java.util.Arrays.fill(st.riichiSticks, 0);
 		finishRound("message.richi.nagashi_mangan", names, "", pay,
@@ -1459,7 +1463,8 @@ public class RiichiGame {
 				if (!faceUp.contains(s))
 					faceUp.add(s);
 		finishRound("message.richi.draw", "", "", pay.toString().trim(),
-				new int[0], faceUp.stream().mapToInt(Integer::intValue).toArray());
+				new int[0], faceUp.stream().mapToInt(Integer::intValue).toArray(),
+				!tenpai.contains(dealerSeat())); // 荒牌流局：庄家未听牌 → 轮庄（推进局目）
 		broadcast(Component.translatable("message.richi.draw").getString()
 				+ (pay.length() > 0 ? " " + pay : ""));
 	}
@@ -1469,24 +1474,30 @@ public class RiichiGame {
 	 *  流局听牌家推倒（面朝上，faceUpSeats）、未听家盖牌（四家立直时全部亮牌）；
 	 *  九种九牌途中流局仅流局者亮牌。 */
 	private void finishRound(String msgKey, String winner, String detail, String pay, int... winnerSeats) {
-		finishRound(msgKey, winner, detail, detail, pay, winnerSeats, new int[0]);
+		finishRound(msgKey, winner, detail, detail, pay, winnerSeats, new int[0], false);
 	}
 
 	/** 同上（bannerDetail：桌心横幅专用短描述，如不含役种） */
 	private void finishRound(String msgKey, String winner, String detail, String bannerDetail, String pay,
 			int... winnerSeats) {
-		finishRound(msgKey, winner, detail, bannerDetail, pay, winnerSeats, new int[0]);
+		finishRound(msgKey, winner, detail, bannerDetail, pay, winnerSeats, new int[0], false);
 	}
 
 	/** 同上（faceUpSeats：流局时听牌家列表，推倒亮牌面） */
 	private void finishRound(String msgKey, String winner, String detail, String pay,
 			int[] winnerSeats, int[] faceUpSeats) {
-		finishRound(msgKey, winner, detail, detail, pay, winnerSeats, faceUpSeats);
+		finishRound(msgKey, winner, detail, detail, pay, winnerSeats, faceUpSeats, false);
+	}
+
+	/** 同上（dealerFlowAdvance：荒牌流局庄家未听牌 → 轮庄推进局目） */
+	private void finishRound(String msgKey, String winner, String detail, String pay,
+			int[] winnerSeats, int[] faceUpSeats, boolean dealerFlowAdvance) {
+		finishRound(msgKey, winner, detail, detail, pay, winnerSeats, faceUpSeats, dealerFlowAdvance);
 	}
 
 	/** 局终了主体：bannerDetail 专用于桌心横幅（可传不含役种的短描述），detail 用于聊天播报 */
 	private void finishRound(String msgKey, String winner, String detail, String bannerDetail, String pay,
-			int[] winnerSeats, int[] faceUpSeats) {
+			int[] winnerSeats, int[] faceUpSeats, boolean dealerFlowAdvance) {
 		st.phase = RichiTableState.PHASE_FINISHED;
 		st.turnSeat = -1;
 		st.turnDeadline = 0;
@@ -1517,6 +1528,11 @@ public class RiichiGame {
 			}
 		} else
 			level.playSound(null, c.x, c.y, c.z, SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0f, 1.0f);
+		// 天凤式角色语音：和牌（荣 / 自摸按 msgKey 区分；多家荣和逐座播）
+		boolean tsumoWin = msgKey != null && msgKey.contains("win_tsumo");
+		if (tsumoWin || (msgKey != null && msgKey.contains("win_ron")))
+			for (int w : winnerSeats)
+				voiceEvent(w, tsumoWin ? mcr.richi.voice.VoiceEvents.TUMO : mcr.richi.voice.VoiceEvents.RON);
 		// 和牌后等 2s 再弹结算 GUI；多家荣和按座次每 2s 轮流展示（settleWaiting 结束后不再推送）
 		for (int i = 0; i < pendingSettlements.size(); i++) {
 			var s = pendingSettlements.get(i);
@@ -1528,10 +1544,13 @@ public class RiichiGame {
 		mcr.richi.game.MahjongLobby.broadcastSync(level, origin, st);
 		// 结算确认门控：全员（人类）确定或 10s 倒计时结束 → 清桌续局 / 终局
 		// 连庄规则：庄家和牌或流局 → 本场+1、庄家连庄；庄家输牌 → 局数+1、本场清零
+		// 荒牌流局修正：庄家听牌才连庄，庄家未听牌 → 轮庄（推进局目）
 		roundAdvance = false;
 		for (int w : winnerSeats)
 			if (w != dealerSeat())
 				roundAdvance = true;
+		if (dealerFlowAdvance)
+			roundAdvance = true; // 荒牌流局且庄家未听牌 → 轮庄（局数+1、本场清零）
 		if (roundAdvance)
 			st.honba = 0;
 		else
@@ -1740,7 +1759,7 @@ public class RiichiGame {
 		// 终局结算界面（对局四家）
 		MahjongSettlementPayload.Settlement finalS = new MahjongSettlementPayload.Settlement(
 				MahjongSettlementPayload.MODE_FINAL, origin.asLong(), ps[order[0]].name, "", "",
-				"", "", -1, "", "", "", 0, 0, 0, seatNames(), st.points.clone());
+				"", "", -1, "", "", "", 0, 0, 0, false, seatNames(), st.points.clone());
 		for (int seat = 0; seat < 4; seat++) {
 			ServerPlayer p = st.playerOf(level, seat);
 			if (p != null)
@@ -2120,7 +2139,7 @@ public class RiichiGame {
 				schedule(10 * aiMul(), () -> doTsumoWithDrain(seat));
 			return;
 		}
-		if (Math.floorMod(st.aiFlows[seat], 8) == 7) {
+		if (isAkochan(seat)) {
 			akochanTakeTurn(seat); // akochan 外部 AI：等待进程决策（超时回落本地）
 			return;
 		}
@@ -2278,7 +2297,9 @@ public class RiichiGame {
 	}
 
 	private boolean isAkochan(int seat) {
-		return ps[seat].ai && Math.floorMod(st.aiFlows[seat], 8) == 7;
+		// 有健康引擎会话即走外部 AI（各流派均可；会话在开局按 gamerule/配置创建，各流派用各自的 tactics 权重）
+		return ps[seat].ai && level.getGameRules().getBoolean(mcr.richi.RichiGameRules.USE_AKOCHAN)
+				&& AkochanEngine.hasSeat(origin, seat);
 	}
 
 	/** 向该桌所有 akochan 会话广播 mjai 事件 */
@@ -2594,14 +2615,19 @@ public class RiichiGame {
 		FengPanBlock.messageTable(level, st, key, args);
 	}
 
+	/** 天凤式角色语音：对局事件 → 通知桌周附近客户端播报某座玩家的语音（声音文件由客户端按各座语音自行播） */
+	private void voiceEvent(int seat, mcr.richi.voice.VoiceEvents ev) {
+		mcr.richi.network.VoicePayloads.sendVoice(level, origin, seat, ev.code());
+	}
+
 	/** 聊天框向桌心 16 格内所有玩家播报（副露/立直/和牌/流局等每次操作实时通知；个人提示走动作栏不受影响）。
-	 *  观战者是否收到桌况聊天跟随"观战显示牌局内容"规则（关闭时观战者收不到牌局聊天，参战四家始终可见） */
+	 *  观战者是否收到桌况聊天跟随客户端配置"观战显示牌局内容"（关闭时观战者收不到牌局聊天，参战四家始终可见） */
 	private void broadcast(String text) {
 		Vec3 c = FengPanBlock.tableCenter(level, origin);
 		var box = new net.minecraft.world.phys.AABB(c.x - 16, c.y - 16, c.z - 16,
 				c.x + 16, c.y + 16, c.z + 16);
 		for (ServerPlayer p : level.getEntitiesOfClass(ServerPlayer.class, box))
-			if (isGamePlayer(p) || st.spectatorShow)
+			if (isGamePlayer(p) || spectatorShowEnabled())
 				p.sendSystemMessage(Component.literal("§6<幻星麻雀>§r " + text));
 	}
 
@@ -2614,9 +2640,18 @@ public class RiichiGame {
 		return false;
 	}
 
-	/** 规则开启时，向桌心 8 格内观战者（非参战玩家）执行 action（和牌/结算界面同步用） */
+	/** 观战显示牌局内容（mod 客户端配置，默认开）；专用服务器未加载客户端配置时按默认启用 */
+	private static boolean spectatorShowEnabled() {
+		try {
+			return mcr.murmol.MurmolModConfig.SPECTATOR_SHOW_TABLE.get();
+		} catch (RuntimeException e) {
+			return true;
+		}
+	}
+
+	/** 配置开启时，向桌心 8 格内观战者（非参战玩家）执行 action（和牌/结算界面同步用） */
 	private void sendToSpectators(java.util.function.Consumer<ServerPlayer> action) {
-		if (!st.spectatorShow)
+		if (!spectatorShowEnabled())
 			return;
 		Vec3 c = FengPanBlock.tableCenter(level, origin);
 		var box = new net.minecraft.world.phys.AABB(c.x - 8, c.y - 8, c.z - 8, c.x + 8, c.y + 8, c.z + 8);

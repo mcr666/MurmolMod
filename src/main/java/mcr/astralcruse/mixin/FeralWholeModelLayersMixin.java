@@ -37,15 +37,22 @@ public abstract class FeralWholeModelLayersMixin {
 			require = 0
 	)
 	private Iterator<RenderLayer<?, ?>> astralCruse$skipWholeModelVanillaLayers(List<RenderLayer<?, ?>> layers, Operation<Iterator<RenderLayer<?, ?>>> original, net.minecraft.world.entity.LivingEntity entity) {
-		if (entity instanceof Player player
-				&& FeralFormManager.getForm(player).getWholeModelLayer() != null) {
-			List<RenderLayer<?, ?>> keep = new ArrayList<>();
-			for (RenderLayer<?, ?> layer : layers) {
-				if (layer instanceof ItemInHandLayer) {
-					keep.add(layer);
-				}
+		if (entity instanceof Player player) {
+			mcr.murmol.feral.FeralForm form = FeralFormManager.getForm(player);
+			// 文鳐纯鱼形：并入标准管线后仍隐藏全部附着图层（盔甲/鞘翅/披风/手持物品等），避免浮在鱼形上
+			if (form == mcr.murmol.feral.FeralForms.WENYAO) {
+				return java.util.Collections.emptyIterator();
 			}
-			return keep.iterator();
+			// 其他整体替换形态：仅保留手持物品层（物品绑定到模型挂点骨骼）
+			if (form.getWholeModelLayer() != null) {
+				List<RenderLayer<?, ?>> keep = new ArrayList<>();
+				for (RenderLayer<?, ?> layer : layers) {
+					if (layer instanceof ItemInHandLayer) {
+						keep.add(layer);
+					}
+				}
+				return keep.iterator();
+			}
 		}
 		return original.call(layers);
 	}

@@ -105,13 +105,19 @@ public class MahjongSettlementScreen extends Screen {
 		if ("nagashi".equals(this.data.winType()))
 			return net.minecraft.sounds.SoundEvents.SLIME_BLOCK_PLACE; // 流局满贯 = 满贯段位
 		int gain = this.data.gain();
-		if (gain >= 24000)
+		// 庄家打点 = 子家 ×1.5：满贯 12000/跳满 18000/倍满 24000/三倍满 36000（子家 8000/12000/16000/24000）
+		boolean parent = this.data.parent();
+		int sanbaiman = parent ? 36000 : 24000;
+		int baiman = parent ? 24000 : 16000;
+		int haneman = parent ? 18000 : 12000;
+		int mangan = parent ? 12000 : 8000;
+		if (gain >= sanbaiman)
 			return net.minecraft.sounds.SoundEvents.BEACON_ACTIVATE; // 三倍满
-		if (gain >= 16000)
+		if (gain >= baiman)
 			return net.minecraft.sounds.SoundEvents.ANVIL_PLACE; // 倍满
-		if (gain >= 12000)
+		if (gain >= haneman)
 			return net.minecraft.sounds.SoundEvents.SPLASH_POTION_BREAK; // 跳满
-		if (gain >= 8000)
+		if (gain >= mangan)
 			return net.minecraft.sounds.SoundEvents.SLIME_BLOCK_PLACE; // 满贯
 		return null;
 	}
@@ -128,13 +134,19 @@ public class MahjongSettlementScreen extends Screen {
 					: Component.translatable("gui.richi.settlement.yakuman").getString();
 		}
 		int gain = this.data.gain();
-		if (gain >= 24000)
+		// 庄家打点 = 子家 ×1.5：满贯 12000/跳满 18000/倍满 24000/三倍满 36000（子家 8000/12000/16000/24000）
+		boolean parent = this.data.parent();
+		int sanbaiman = parent ? 36000 : 24000;
+		int baiman = parent ? 24000 : 16000;
+		int haneman = parent ? 18000 : 12000;
+		int mangan = parent ? 12000 : 8000;
+		if (gain >= sanbaiman)
 			return Component.translatable("gui.richi.settlement.sanbaiman").getString();
-		if (gain >= 16000)
+		if (gain >= baiman)
 			return Component.translatable("gui.richi.settlement.baiman").getString();
-		if (gain >= 12000)
+		if (gain >= haneman)
 			return Component.translatable("gui.richi.settlement.haneman").getString();
-		if (gain >= 8000)
+		if (gain >= mangan)
 			return Component.translatable("gui.richi.settlement.mangan").getString();
 		return null;
 	}

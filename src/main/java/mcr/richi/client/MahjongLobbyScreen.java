@@ -47,7 +47,6 @@ public class MahjongLobbyScreen extends Screen {
 		int oldThink = this.sync != null ? this.sync.thinkIdx() : -1;
 		int oldSpeed = this.sync != null ? this.sync.aiSpeedIdx() : -1;
 		boolean oldOpen = this.sync != null && this.sync.openHand();
-		boolean oldSpectator = this.sync != null && this.sync.spectatorShow();
 		boolean oldInQueue = this.sync != null && !this.sync.queueNames().isEmpty()
 				&& this.minecraft != null && this.minecraft.player != null
 				&& this.sync.queueNames().contains(this.minecraft.player.getGameProfile().getName());
@@ -59,8 +58,7 @@ public class MahjongLobbyScreen extends Screen {
 				|| (this.sync != null && this.sync.thinkIdx() != oldThink)
 				|| (this.sync != null && this.sync.aiSpeedIdx() != oldSpeed)
 				|| (this.sync != null && newInQueue != oldInQueue)
-				|| (this.sync != null && this.sync.openHand() != oldOpen)
-				|| (this.sync != null && this.sync.spectatorShow() != oldSpectator))
+				|| (this.sync != null && this.sync.openHand() != oldOpen))
 			rebuildButtons();
 	}
 
@@ -77,18 +75,6 @@ public class MahjongLobbyScreen extends Screen {
 		return this.sync.queueNames().stream().anyMatch(name::equals);
 	}
 
-	/** 是否已安排至少一个座位（有人排队或已预约 AI），否则「开始对局」置灰不可点 */
-	private boolean startable() {
-		if (this.sync == null)
-			return false;
-		if (!this.sync.queueNames().isEmpty())
-			return true;
-		for (int s = 0; s < 4; s++)
-			if (this.sync.seatAI()[s])
-				return true;
-		return false;
-	}
-
 	private void send(int action, int extra) {
 		net.neoforged.neoforge.network.PacketDistributor.sendToServer(
 				new MahjongLobbyPayloads.ActionMessage(origin.asLong(), action, extra));
@@ -98,19 +84,13 @@ public class MahjongLobbyScreen extends Screen {
 	// 灰色半透明按钮（与座位/列表行同款样式，替代原版 Button）
 	// ==================================================================
 
-	private record UiBtn(int x, int y, int w, int h, java.util.function.Supplier<String> label, Runnable action,
-			boolean enabled) {
+	private record UiBtn(int x, int y, int w, int h, java.util.function.Supplier<String> label, Runnable action) {
 	}
 
 	private final java.util.List<UiBtn> btns = new java.util.ArrayList<>();
 
 	private void addBtn(int x, int y, int w, int h, java.util.function.Supplier<String> label, Runnable action) {
-		this.btns.add(new UiBtn(x, y, w, h, label, action, true));
-	}
-
-	private void addBtn(int x, int y, int w, int h, java.util.function.Supplier<String> label, Runnable action,
-			boolean enabled) {
-		this.btns.add(new UiBtn(x, y, w, h, label, action, enabled));
+		this.btns.add(new UiBtn(x, y, w, h, label, action));
 	}
 
 	@Override
@@ -148,15 +128,18 @@ public class MahjongLobbyScreen extends Screen {
 				() -> {
 					send(MahjongLobbyPayloads.ACT_START, 0);
 					onClose(); // 开局后关闭界面，直接看发牌
-				},
-				startable() /* 未安排座位（无人排队且未预约 AI）时不可开始，置灰 */);
+				});
 		boolean finished = this.sync.canManage() && this.sync.phase() == PHASE_FINISHED;
 		addBtn(colLX, y + 40, colW, 18,
 				() -> Component.translatable("gui.richi.lobby.btn_paipu").getString(),
 				PaipuListScreen::open);
-		// 右列：游戏设置列表（管理员·仅等待阶段可改；对局中/终局结算间隙不可调整，点击整行循环切换）
-		boolean adminWaiting = this.sync.canManage() && this.sync.phase() == PHASE_WAITING;
-		if (adminWaiting) {
+		// 个人设置：固定停靠面板左下角（不随左列按钮流，独立于队列/座位布局）
+		addBtn(colLX, top + 220, colW, 18,
+				() -> Component.translatable("gui.richi.lobby.btn_voice").getString(),
+				() -> VoiceSettingsScreen.open(this.origin));
+		// 右列：游戏设置列表（管理员·等待/终局未清理阶段可改；对局中不可调整，点击整行循环切换）
+		boolean adminSettings = this.sync.canManage() && this.sync.phase() != PHASE_PLAYING;
+		if (adminSettings) {
 			String[] typeKeys = { "gui.richi.lobby.type_single", "gui.richi.lobby.type_east", "gui.richi.lobby.type_full" };
 			int type = Math.floorMod(this.sync.gameType(), 3);
 			addBtn(colRX, queueTop + 12, colW, 18,
@@ -184,17 +167,14 @@ public class MahjongLobbyScreen extends Screen {
 							Component.translatable(this.sync.openHand() ? "gui.richi.lobby.open_on"
 									: "gui.richi.lobby.open_off").getString()).getString(),
 					() -> send(MahjongLobbyPayloads.ACT_SET_OPEN, this.sync.openHand() ? 0 : 1));
-			addBtn(colRX, queueTop + 92, colW, 18,
-					() -> Component.translatable("gui.richi.lobby.btn_spectator",
-							Component.translatable(this.sync.spectatorShow() ? "gui.richi.lobby.open_on"
-									: "gui.richi.lobby.open_off").getString()).getString(),
-					() -> send(MahjongLobbyPayloads.ACT_SET_SPECTATOR, this.sync.spectatorShow() ? 0 : 1));
 		}
-		// 终局结算间隙：对局设置不可调整，右列仅保留"清理桌子"（队列/AI 管理仍在左列与座位区可用）
-		if (finished)
-			addBtn(colRX, queueTop + 12, colW, 18,
+		// 清理桌子：停靠屏幕右下角（面板外，不与对局设置挤占）；终局未清理时显示，清桌后回到等待阶段自动隐藏
+		if (finished) {
+			int cw = 100, ch = 18;
+			addBtn(this.width - cw - 12, this.height - ch - 12, cw, ch,
 					() -> Component.translatable("gui.richi.lobby.btn_clear").getString(),
 					() -> send(MahjongLobbyPayloads.ACT_CLEAR, 0));
+		}
 	}
 
 	@Override
@@ -279,14 +259,12 @@ public class MahjongLobbyScreen extends Screen {
 					Component.translatable("gui.richi.lobby.settings").getString(),
 					colRX, queueTop, 0xAAAAAA, false);
 
-		// 灰色半透明按钮（与列表行同款样式：悬停高亮；禁用 = 暗灰文字不可点）
+		// 灰色半透明按钮（与列表行同款样式：悬停高亮）
 		for (UiBtn b : this.btns) {
-			boolean hov = b.enabled() && mouseX >= b.x() && mouseX < b.x() + b.w()
-					&& mouseY >= b.y() && mouseY < b.y() + b.h();
+			boolean hov = mouseX >= b.x() && mouseX < b.x() + b.w() && mouseY >= b.y() && mouseY < b.y() + b.h();
 			graphics.fill(b.x(), b.y(), b.x() + b.w(), b.y() + b.h(), hov ? 0x509090C0 : 0x30A0A0A0);
 			String label = b.label().get();
-			graphics.drawString(font, label, b.x() + (b.w() - font.width(label)) / 2, b.y() + 5,
-					b.enabled() ? 0xFFFFFF : 0x808080, false);
+			graphics.drawString(font, label, b.x() + (b.w() - font.width(label)) / 2, b.y() + 5, 0xFFFFFF, false);
 		}
 
 		// 阶段提示：对局中 = 投票进度（面板居中，投票按钮下方）；终局 = 右列（设置/清理桌子下方；非管理员在右列顶部）
@@ -300,9 +278,9 @@ public class MahjongLobbyScreen extends Screen {
 			if (this.sync.phase() == PHASE_PLAYING)
 				graphics.drawCenteredString(font, phase, this.width / 2, queueTop + 96, 0xFFAA55);
 			else
-				// 等待阶段：设置列表下方；终局：清理桌子按钮下方（对局设置已隐藏）
+				// 终局：设置列表下方（终局未清理也可调整对局设置）
 				graphics.drawCenteredString(font, phase, colRX + colW / 2,
-						this.sync.phase() == PHASE_FINISHED ? queueTop + 36 : queueTop + 116, 0xFFAA55);
+						queueTop + 116, 0xFFAA55);
 		}
 
 		// 对局中：面板右侧外信息框，显示各 AI 座位的牌风流派
@@ -411,8 +389,7 @@ public class MahjongLobbyScreen extends Screen {
 			// 灰色半透明按钮（列表样式）命中
 			if (this.pickerSeat < 0 && button == 0) {
 				for (UiBtn b : this.btns) {
-					if (b.enabled() && mouseX >= b.x() && mouseX < b.x() + b.w() && mouseY >= b.y()
-							&& mouseY < b.y() + b.h()) {
+					if (mouseX >= b.x() && mouseX < b.x() + b.w() && mouseY >= b.y() && mouseY < b.y() + b.h()) {
 						b.action().run();
 						return true;
 					}

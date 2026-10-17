@@ -72,7 +72,7 @@ public class MahjongCommands {
 												Component.translatable("message.richi.fengpan_locked"));
 										return 0;
 									}
-									MahjongTicker.cancel(nearest);
+									MahjongTicker.clearAll(nearest);
 									RichiTableManager.remove(nearest);
 									FengPanBlock.clearDisplays(level, nearest);
 									FengPanBlock.setGameActive(level, nearest, false);

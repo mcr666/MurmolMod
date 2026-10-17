@@ -50,16 +50,16 @@ public final class MahjongLobby {
 					setReservedAI(sp, origin, st, extra, false);
 			}
 			case MahjongLobbyPayloads.ACT_SET_TYPE -> {
-				// 对局设置仅等待阶段可改（对局中/终局结算间隙不可调整，避免结算期改规则）
-				if (canManage(sp) && st.phase == RichiTableState.PHASE_WAITING && extra >= 0 && extra <= 2) {
+				// 对局设置等待/终局未清理阶段可改（对局中不可调整，避免结算期改规则）
+				if (canManage(sp) && st.phase != RichiTableState.PHASE_PLAYING && extra >= 0 && extra <= 2) {
 					st.gameType = extra;
 					saveSettings(sp, origin, st);
 					broadcastSync(sp.serverLevel(), origin, st);
 				}
 			}
 			case MahjongLobbyPayloads.ACT_SET_THINK -> {
-				// 思考时间档位切换（仅等待阶段）：extra = 档位索引
-				if (canManage(sp) && st.phase == RichiTableState.PHASE_WAITING
+				// 思考时间档位切换（等待/终局未清理）：extra = 档位索引
+				if (canManage(sp) && st.phase != RichiTableState.PHASE_PLAYING
 						&& extra >= 0 && extra < RichiTableState.THINK_PRESETS.length) {
 					st.thinkIdx = extra;
 					saveSettings(sp, origin, st);
@@ -67,8 +67,8 @@ public final class MahjongLobby {
 				}
 			}
 			case MahjongLobbyPayloads.ACT_SET_SPEED -> {
-				// AI 打牌速度档（仅等待阶段）：extra = 0 快 / 1 中 / 2 慢
-				if (canManage(sp) && st.phase == RichiTableState.PHASE_WAITING
+				// AI 打牌速度档（等待/终局未清理）：extra = 0 快 / 1 中 / 2 慢
+				if (canManage(sp) && st.phase != RichiTableState.PHASE_PLAYING
 						&& extra >= 0 && extra < RichiTableState.AI_SPEED_MUL.length) {
 					st.aiSpeedIdx = extra;
 					saveSettings(sp, origin, st);
@@ -80,6 +80,7 @@ public final class MahjongLobby {
 				if (canManage(sp) && st.phase == RichiTableState.PHASE_FINISHED) {
 					ServerLevel level = sp.serverLevel();
 					RichiTableState fresh = RichiTableManager.reset(level, origin); // 清实体 + 删对局
+					FengPanBlock.setGameActive(level, origin, false); // 保险：无论此前 game_active 状态，清桌后风盘必恢复占位模型
 					java.util.Arrays.fill(fresh.reservedAI, false); // AI 预约席一并清空
 					RichiTableSync.broadcastGone(level, origin); // 客户端清掉牌面 + AI 假玩家/盔甲架
 					// 解除所有参牌者（女仆）钉位：清桌后实体不再定住（保留排队资格，下一局开局重新入座）
@@ -153,15 +154,8 @@ public final class MahjongLobby {
 				}
 			}
 			case MahjongLobbyPayloads.ACT_SET_OPEN -> {
-				if (canManage(sp) && st.phase == RichiTableState.PHASE_WAITING) {
+				if (canManage(sp) && st.phase != RichiTableState.PHASE_PLAYING) {
 					st.openHand = extra == 1;
-					saveSettings(sp, origin, st);
-					broadcastSync(sp.serverLevel(), origin, st);
-				}
-			}
-			case MahjongLobbyPayloads.ACT_SET_SPECTATOR -> {
-				if (canManage(sp) && st.phase == RichiTableState.PHASE_WAITING) {
-					st.spectatorShow = extra == 1;
 					saveSettings(sp, origin, st);
 					broadcastSync(sp.serverLevel(), origin, st);
 				}
@@ -245,15 +239,10 @@ public final class MahjongLobby {
 		return n;
 	}
 
-	/** 手动开局：管理员（2 级权限）或队首；空位自动补 AI。终局未清桌也可直接重开（重开会重置点数/本场）。
-	 *  未安排任何座位（无人排队且未预约 AI）时无法开局。 */
+	/** 手动开局：管理员（2 级权限）或队首；空位自动补 AI。终局未清桌也可直接重开（重开会重置点数/本场） */
 	private static void tryStart(ServerPlayer sp, BlockPos origin, RichiTableState st) {
 		if (st.phase == RichiTableState.PHASE_PLAYING)
 			return;
-		if (st.queue.isEmpty() && aiCount(st.reservedAI) == 0) {
-			sp.displayClientMessage(Component.translatable("message.richi.lobby_no_seats"), true);
-			return;
-		}
 		boolean isHead = !st.queue.isEmpty() && st.queue.get(0).equals(sp.getUUID().toString());
 		if (!canManage(sp) && !isHead) {
 			sp.displayClientMessage(Component.translatable("message.richi.lobby_no_perm"), true);
@@ -270,7 +259,7 @@ public final class MahjongLobby {
 				if (st.phase == RichiTableState.PHASE_PLAYING)
 					return;
 			// 开局前自动清桌一次：清掉上一场残影/残留交互实体与延迟任务（对局结束、风盘被挖后遗留）
-			mcr.richi.MahjongTicker.cancel(origin);
+			mcr.richi.MahjongTicker.clearAll(origin); // 开局前真清桌：清残留任务并释放上一局的 akochan 会话
 			st.phase = RichiTableState.PHASE_WAITING; // 客户端按等待快照清掉桌面残影
 			FengPanBlock.clearDisplaysAt(level, origin);
 			RichiTableSync.broadcast(level, origin);
@@ -553,6 +542,29 @@ public final class MahjongLobby {
 	}
 
 	/**
+	 * 玩家设置自己的角色语音（C→S 经 VoiceSetMessage 到达）。
+	 * 仅可设置自己的（无管理鉴权要求）；空串 = 关闭语音。校验角色 id 合法后
+	 * 全局持久化（跨桌跟随），并广播玩家所在/附近各桌的 Sync，使他人可见其语音。
+	 */
+	public static void setVoice(ServerPlayer sp, String voiceId) {
+		if (voiceId == null)
+			voiceId = mcr.richi.network.VoicePayloads.NONE;
+		if (!voiceId.isEmpty() && !mcr.richi.voice.VoiceCharacters.exists(voiceId))
+			return; // 未知角色忽略
+		ServerLevel level = sp.serverLevel();
+		MahjongTableSavedData.get(level).setVoice(sp.getUUID().toString(), voiceId);
+		for (BlockPos origin : RichiTableManager.originsIn(level)) {
+			RichiTableState st = RichiTableManager.get(origin);
+			if (st != null)
+				broadcastSync(level, origin, st);
+		}
+		String name = voiceId.isEmpty() ? ""
+				: mcr.richi.voice.VoiceCharacters.displayName(voiceId);
+		sp.displayClientMessage(Component.translatable(voiceId.isEmpty()
+				? "message.richi.voice_off" : "message.richi.voice_set", name), true);
+	}
+
+	/**
 	 * 玩家退出游戏或切换维度时自动退出牌局：
 	 * 对局中座位由 AI 接管（makeAI），等待/结束阶段清空座位并移出队列。
 	 */
@@ -772,11 +784,24 @@ public final class MahjongLobby {
 		List<Integer> seatFlows = new ArrayList<>(4);
 		for (int seat = 0; seat < 4; seat++)
 			seatFlows.add(st.aiSeat[seat] ? st.aiFlows[seat] : -1);
+		// 各座玩家的角色语音（仅真实人类座位有；AI/参牌者无自定义语音）——对他人可见
+		MahjongTableSavedData sd = MahjongTableSavedData.get(level);
+		String[] seatVoices = new String[4];
+		for (int seat = 0; seat < 4; seat++) {
+			String voice = "";
+			if (st.players[seat] != null && !st.aiSeat[seat]) {
+				String v = sd.getVoice(st.players[seat]);
+				voice = v == null ? "" : v;
+			}
+			seatVoices[seat] = voice;
+		}
 		for (ServerPlayer p : nearby) {
+			String ownVoice = sd.getVoice(p.getUUID().toString());
 			net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p,
 					new MahjongLobbyPayloads.SyncMessage(origin.asLong(), st.phase,
 						java.util.Arrays.asList(seatNames), aiMask, queueNames, canManage(p), st.gameType,
-						voteCount, st.openHand, st.spectatorShow, seatModes, seatFlows, st.thinkIdx, st.aiSpeedIdx));
+						voteCount, st.openHand, seatModes, seatFlows, st.thinkIdx, st.aiSpeedIdx,
+						ownVoice == null ? "" : ownVoice, java.util.Arrays.asList(seatVoices)));
 		}
 		// 悬浮提示随状态同步：等待期显示（空队列给加入提示），其它阶段清除
 		if (st.phase == RichiTableState.PHASE_WAITING)

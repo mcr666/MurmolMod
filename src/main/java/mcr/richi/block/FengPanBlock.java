@@ -535,11 +535,15 @@ public class FengPanBlock extends Block {
 			// 每座位独立模式；null/空 = 随机形态
 			String seatMode = st.aiAvatarModes[seat];
 			String mode = seatMode == null || seatMode.isEmpty() ? "random" : seatMode;
-			// 等待/终局阶段的"随机"不揭示具体形态：用 stand 占位（客户端渲染盔甲架），开局才确定
+			// 等待（未开局）阶段的"随机"不揭示具体形态：用 stand 占位（客户端渲染盔甲架）；
+			// 开局确定形态后，终局/后续等待保持该形态（不退回盔甲架），下一局开局再重新随机
 			String form = switch (mode) {
 				case "random" -> st.phase == RichiTableState.PHASE_PLAYING
 						? AVATAR_FORMS[level.random.nextInt(AVATAR_FORMS.length)]
-						: "stand";
+						: (st.aiAvatarForms[seat] != null && !st.aiAvatarForms[seat].isEmpty()
+								&& !"stand".equals(st.aiAvatarForms[seat])
+								&& !"npc".equals(st.aiAvatarForms[seat])
+								? st.aiAvatarForms[seat] : "stand");
 				case "human", "villager" -> mode;
 				default -> mode; // 指定形态
 			};

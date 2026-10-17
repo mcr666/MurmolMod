@@ -214,7 +214,11 @@ public class MurmolNpcEntity extends PathfinderMob implements MahjongParticipant
 					net.minecraft.world.effect.MobEffects.REGENERATION, 80, 0, false, false));
 		if (pinPos != null && !level().isClientSide) {
 			this.getNavigation().stop();
-			if (this.distanceToSqr(pinPos.x, pinPos.y, pinPos.z) > 0.0004) {
+			// 复位判定：水平偏移（x,z）超 0.02 或竖直偏移超出 2 格才传送回站位；
+			// y 轴放宽——被顶起/掉落 2 格内不抽回，仅锁朝向
+			double h = Math.hypot(this.getX() - pinPos.x, this.getZ() - pinPos.z);
+			double dy = this.getY() - pinPos.y;
+			if (h > 0.02 || dy > 2.0 || dy < -2.0) {
 				// 1.21.1 无 (Level,...) 重载：手动转型到 ServerLevel 后带相对位移集合传送
 				this.teleportTo((ServerLevel) level(), pinPos.x, pinPos.y, pinPos.z, java.util.Set.of(), pinYaw, 0.0f);
 				this.setYRot(pinYaw);

@@ -1,4 +1,6 @@
 ﻿{
+  "gamerule.useAkochan": "使用akochan进行麻将AI打牌判断",
+  "gamerule.useAkochan.description": "开启：akochan 流派座位由外部 AI 引擎决策；关闭：回落本地 AI 逻辑",
   "murmol.configuration.debug": "Debug",
   "murmol.configuration.debug.tooltip": "调试相关选项",
   "murmol.configuration.showMahjongCreativeTab": "显示麻雀测试创造标签页",

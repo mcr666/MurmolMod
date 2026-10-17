@@ -31,10 +31,16 @@ public class MahjongTicker {
 		TASKS.add(new Scheduled(tick + Math.max(0, delayTicks), origin, task));
 	}
 
-	/** 取消某桌所有待执行任务（重渲染/发牌前调用，防止发牌动画残留任务重复生成实体） */
+	/** 取消某桌所有待执行任务（重渲染/发牌前调用，防止发牌动画残留任务重复生成实体）。
+	 *  不动 akochan 会话——发牌动画与实时重渲染也走此路径，释放会话请用 {@link #clearAll}。 */
 	public static void cancel(BlockPos origin) {
 		TASKS.removeIf(s -> origin.equals(s.origin()));
-		mcr.richi.game.ai.akochan.AkochanEngine.releaseAll(origin); // 清桌随带释放 akochan 外部进程
+	}
+
+	/** 真清桌路径（开局前清桌、clean 指令）：取消任务并释放该桌 akochan 外部进程 */
+	public static void clearAll(BlockPos origin) {
+		cancel(origin);
+		mcr.richi.game.ai.akochan.AkochanEngine.releaseAll(origin);
 	}
 
 	@SubscribeEvent

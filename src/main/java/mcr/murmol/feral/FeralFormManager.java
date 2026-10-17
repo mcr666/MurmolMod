@@ -843,26 +843,35 @@ public class FeralFormManager {
 		}
 	}
 
-	// ==================== 乘黄：骑乘增益 ====================
+	// ==================== 乘黄：真实骑乘 ====================
 
-	/** 乘黄形态：附近 2.5 格内的其他玩家持续获得抗性提升 I 与生命恢复 I（模拟骑乘增益） */
+	/** 乘黄形态：骑手（真实乘客）持续获得抗性提升 I 与生命恢复 I */
 	private static void updateChenHuangRiderBuffs(LivingEntity entity, FeralForm form) {
 		if (form != FeralForms.CHEN_HUANG || entity.level().isClientSide())
 			return;
-		// 先处理真正的乘客（若有）
 		for (var passenger : entity.getPassengers()) {
 			if (passenger instanceof LivingEntity living) {
 				living.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 40, 0, true, false));
 				living.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 40, 0, true, false));
 			}
 		}
-		// 附近玩家（2.5 格内）也获得骑乘增益
-		var nearby = entity.level().getEntitiesOfClass(Player.class,
-				entity.getBoundingBox().inflate(2.5D), p -> p != entity && p.isAlive());
-		for (var player : nearby) {
-			player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 40, 0, true, false));
-			player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 40, 0, true, false));
-		}
+	}
+
+	/** 右键乘黄玩家上马（骑手不可已骑乘其它实体） */
+	@SubscribeEvent
+	public static void onMountChenHuang(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract event) {
+		if (event.getLevel().isClientSide())
+			return;
+		net.minecraft.world.entity.Entity target = event.getTarget();
+		Player rider = event.getEntity();
+		if (getForm(target) != FeralForms.CHEN_HUANG)
+			return;
+		// 骑手不能正骑着别的东西；目标上已有人则不重复上马
+		if (rider.isPassenger() || !target.getPassengers().isEmpty())
+			return;
+		rider.startRiding(target);
+		event.setCancellationResult(net.minecraft.world.InteractionResult.sidedSuccess(false));
+		event.setCanceled(true);
 	}
 
 	// ==================== 月蛾：受伤吐丝 ====================

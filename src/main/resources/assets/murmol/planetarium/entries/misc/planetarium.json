@@ -5,7 +5,10 @@
   "icon": "murmol:planetarium",
   "category": "misc",
   "sort": 1,
-  "craftingPattern": "GGG\nIRI\n I ",
-  "craftingKey": "{\"G\":\"minecraft:glass_pane\",\"I\":\"minecraft:iron_ingot\",\"R\":\"minecraft:redstone\"}",
+  "recipe": [
+    ["minecraft:glass_pane", "minecraft:glass_pane", "minecraft:glass_pane"],
+    ["minecraft:iron_ingot", "minecraft:redstone", "minecraft:iron_ingot"],
+    ["", "minecraft:iron_ingot", ""]
+  ],
   "text": "唤星学会研制的信息终端，记载了学会所留下的知识和你在旅途中的见闻。"
 }

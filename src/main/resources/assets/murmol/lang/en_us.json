@@ -1,4 +1,6 @@
 ﻿{
+  "gamerule.useAkochan": "Use akochan for mahjong AI decisions",
+  "gamerule.useAkochan.description": "On: akochan-style seats are played by the external AI engine; Off: fall back to the local AI logic",
   "murmol.configuration.debug": "Debug",
   "murmol.configuration.debug.tooltip": "Debug-related options",
   "murmol.configuration.showMahjongCreativeTab": "Show Mahjong Test Creative Tab",

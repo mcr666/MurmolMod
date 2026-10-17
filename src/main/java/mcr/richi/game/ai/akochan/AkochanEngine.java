@@ -34,13 +34,15 @@ public final class AkochanEngine {
 		return t;
 	});
 
-	/** 开局为 akochan 流派 AI 座位创建会话（新会话补发 start_game） */
+	/** 开局为所有 AI 座位创建会话（按流派选 tactics；新会话补发 start_game） */
 	public static synchronized void ensureSessions(ServerLevel level, net.minecraft.core.BlockPos origin,
 			RichiTableState st) {
 		AkochanConfig cfg = AkochanConfig.get();
 		String invalid = cfg.validate();
+		if (invalid == null && !level.getGameRules().getBoolean(mcr.richi.RichiGameRules.USE_AKOCHAN))
+			invalid = "gamerule useAkochan=false";
 		if (invalid != null) {
-			com.mojang.logging.LogUtils.getLogger().info("[Akochan] 未启用/不可用（{}），akochan 流派回落本地 AI", invalid);
+			com.mojang.logging.LogUtils.getLogger().warn("[Akochan] 未启用/不可用（{}），AI 座位回落本地逻辑", invalid);
 			return;
 		}
 		long key = origin.asLong();
@@ -51,18 +53,39 @@ public final class AkochanEngine {
 		String[] names = new String[4];
 		for (int i = 0; i < 4; i++)
 			names[i] = st.players[i] == null ? "AI" + i : st.players[i];
+		int created = 0;
 		for (int seat = 0; seat < 4; seat++) {
-			if (!st.aiSeat[seat] || Math.floorMod(st.aiFlows[seat], 8) != 7)
+			if (!st.aiSeat[seat])
 				continue;
 			Map<Integer, AkochanSession> seats = TABLES.computeIfAbsent(key, k -> new HashMap<>());
 			if (seats.containsKey(seat) && seats.get(seat).healthy())
 				continue;
-			AkochanSession s = AkochanSession.start(seat);
+			AkochanSession s = AkochanSession.start(seat, tacticsFor(st.aiFlows[seat]));
 			if (s != null) {
 				seats.put(seat, s);
 				s.send(MjaiProtocolConverter.startGame(names, kyokuFirst));
+				created++;
 			}
 		}
+		StringBuilder mask = new StringBuilder();
+		for (boolean b : st.aiSeat)
+			mask.append(b ? '1' : '0');
+		com.mojang.logging.LogUtils.getLogger().info("[Akochan] 开局建会话：新建 {}（AI 座位 {}）", created, mask);
+	}
+
+	/**
+	 * 按流派选择 tactics（不同风格用不同权重文件）：tactics_s&lt;流派索引&gt;.json，缺失回落配置默认。
+	 * 流派 7（akochan流）恒用配置默认。
+	 */
+	private static String tacticsFor(int flow) {
+		AkochanConfig cfg = AkochanConfig.get();
+		int f = Math.floorMod(flow, 8);
+		if (f != 7) {
+			String per = "tactics_s" + f + ".json";
+			if (cfg.workDir().resolve(per).toFile().exists())
+				return per;
+		}
+		return cfg.tacticsPath;
 	}
 
 	/** 清桌释放该桌全部会话 */
@@ -77,6 +100,13 @@ public final class AkochanEngine {
 	public static synchronized boolean hasAny(net.minecraft.core.BlockPos origin) {
 		Map<Integer, AkochanSession> seats = TABLES.get(origin.asLong());
 		return seats != null && !seats.isEmpty();
+	}
+
+	/** 该桌指定座位是否有健康会话（决定该 AI 座位是否走外部引擎） */
+	public static synchronized boolean hasSeat(net.minecraft.core.BlockPos origin, int seat) {
+		Map<Integer, AkochanSession> seats = TABLES.get(origin.asLong());
+		AkochanSession s = seats == null ? null : seats.get(seat);
+		return s != null && s.healthy();
 	}
 
 	/** 该桌 akochan 会话座位列表 */

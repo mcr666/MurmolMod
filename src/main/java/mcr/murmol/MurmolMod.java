@@ -45,8 +45,9 @@ public class MurmolMod {
 					net.neoforged.neoforge.client.gui.ConfigurationScreen::new);
 		}
 		// End of user code block mod constructor
-		// 触发游戏规则静态注册（须在世界创建前完成）
-		mcr.murmol.init.MurmolModGameRules.class.getName();
+		// 触发游戏规则静态注册（引用静态字段才会执行 <clinit>；class.getName() 仅加载类不初始化）
+		java.util.Objects.requireNonNull(mcr.murmol.init.MurmolModGameRules.REQUIRE_FORM_UNLOCKED, "gamerules");
+		java.util.Objects.requireNonNull(mcr.richi.RichiGameRules.USE_AKOCHAN, "akochan gamerule");
 		NeoForge.EVENT_BUS.register(this);
 		modEventBus.addListener(this::registerNetworking);
 		// TLM 联动延后到 CommonSetup：构造阶段触碰 TLM 实体类会在注册表冻结前后竞态崩溃

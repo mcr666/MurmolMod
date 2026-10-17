@@ -18,10 +18,10 @@ public final class AkochanConfig {
 	private static final Path DIR = Path.of("config", "richi", "akochan");
 	private static final Path FILE = DIR.resolve("config.json");
 
-	/** akochan 可执行文件（相对游戏目录） */
-	public String exePath = "config/richi/akochan/akochan.exe";
+	/** akochan 可执行文件（相对本目录 config/richi/akochan/ 解析；vendor 包内为 system.exe） */
+	public String exePath = "system.exe";
 	/** tactics 配置（含权重文件路径，相对本目录解析） */
-	public String tacticsPath = "config/richi/akochan/tactics.json";
+	public String tacticsPath = "tactics.json";
 	/** 总开关（false 时 akochan 流派回落本地 AI） */
 	public boolean enabled = true;
 	/** 单次决策超时（毫秒）；超时回落 RiichiBot 本地决策 */
@@ -44,7 +44,30 @@ public final class AkochanConfig {
 			com.mojang.logging.LogUtils.getLogger().error("[Akochan] 配置读取失败，使用默认值", e);
 		}
 		instance = cfg == null ? new AkochanConfig() : cfg;
+		extractPresets();
 		return instance;
+	}
+
+	/** 首次加载时把内置流派权重预设（assets/murmol/akochan/tactics_*.json）提取到配置目录（已存在不覆盖，保留用户修改） */
+	private static void extractPresets() {
+		for (int flow = 0; flow <= 6; flow++)
+			extractPreset("tactics_s" + flow + ".json");
+		extractPreset("tactics_aggressive.json");
+		extractPreset("tactics_defensive.json");
+	}
+
+	private static void extractPreset(String name) {
+		Path target = DIR.resolve(name);
+		if (Files.exists(target))
+			return;
+		try (var in = AkochanConfig.class.getResourceAsStream("/assets/murmol/akochan/" + name)) {
+			if (in == null)
+				return;
+			Files.createDirectories(DIR);
+			Files.copy(in, target);
+		} catch (IOException e) {
+			com.mojang.logging.LogUtils.getLogger().warn("[Akochan] 预设提取失败: {}", name, e);
+		}
 	}
 
 	/** 进程工作目录（tactics.json 内相对权重路径的基准） */
