@@ -9,7 +9,7 @@
   "key": {
     "W": { "item": "minecraft:white_concrete" },
     "B": { "item": "minecraft:black_concrete" },
-    "M": { "item": "murmol:murmol_soul" }
+    "M": { "item": "murmol:lost_remnant_soul" }
   },
   "result": {
     "id": "murmol:two_principles",

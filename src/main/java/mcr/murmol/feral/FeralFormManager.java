@@ -45,6 +45,17 @@ import net.minecraft.core.BlockPos;
 import mcr.murmol.init.MurmolModMobEffects;
 import mcr.murmol.init.MurmolModItems;
 import mcr.murmol.network.MurmolModVariables;
+import mcr.murmol.item.AncientKnowledgeScrapItem;
+
+import net.neoforged.neoforge.event.LootTableLoadEvent;
+import net.minecraft.world.level.storage.loot.LootPool;
+import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
+import net.minecraft.world.level.storage.loot.entries.LootItem;
+import net.minecraft.world.level.storage.loot.functions.SetCustomDataFunction;
+import net.minecraft.world.level.storage.loot.predicates.LootItemRandomChanceCondition;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.component.CustomData;
+import java.util.Map;
 
 /**
  * 变形系统行为中心。集中处理：
@@ -147,6 +158,9 @@ public class FeralFormManager {
 		removeModifier(entity, net.minecraft.world.entity.ai.attributes.Attributes.LUCK);
 		removeModifier(entity, net.minecraft.world.entity.ai.attributes.Attributes.MINING_EFFICIENCY);
 		removeModifier(entity, net.minecraft.world.entity.ai.attributes.Attributes.SCALE);
+		removeModifier(entity, net.minecraft.world.entity.ai.attributes.Attributes.ARMOR);
+		removeModifier(entity, net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS);
+		removeModifier(entity, net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE);
 	}
 
 	private static void removeModifier(LivingEntity entity, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attr) {
@@ -524,6 +538,10 @@ public class FeralFormManager {
 	public static void onEntityJoinLevel(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
 		if (event.getLevel().isClientSide())
 			return;
+		// 蚀铁狌：避雷针——落雷若在附近生成，被引向该玩家
+		if (event.getEntity() instanceof net.minecraft.world.entity.LightningBolt bolt) {
+			redirectLightning(bolt);
+		}
 		if (event.getEntity() instanceof Creeper creeper) {
 			creeper.goalSelector.addGoal(CREEPER_FLEE_GOAL_PRIORITY, new AvoidEntityGoal<>(creeper, Player.class,
 					FLEE_DISTANCE, FLEE_WALK_SPEED, FLEE_SPRINT_SPEED, FeralFormManager::scaresCreeper));
@@ -995,6 +1013,14 @@ public class FeralFormManager {
 	@SubscribeEvent
 	public static void onLivingDamagePre(LivingDamageEvent.Pre event) {
 		LivingEntity target = event.getEntity();
+		if (target == null)
+			return;
+		// 蚀铁狌：避雷针——雷击免疫，并把雷电化作能量回血
+		if (getForm(target) == FeralForms.RUST_WEASEL && event.getSource().is(DamageTypes.LIGHTNING_BOLT)) {
+			event.setCanceled(true);
+			target.heal(4.0F);
+			return;
+		}
 		Entity source = event.getSource().getEntity();
 		if (target == null || source == null)
 			return;
@@ -1019,6 +1045,83 @@ public class FeralFormManager {
 		if (getForm(entity) == FeralForms.WENYAO && event.getItem().is(Items.POTION)) {
 			WENYAO_AIR_DEFICIT.remove(entity);
 			entity.setAirSupply(entity.getMaxAirSupply());
+		}
+	}
+
+	/** 原版遗迹宝箱残页：按形态关联，开箱 33% 概率追加对应形态残页（月蛾无遗迹关联） */
+	private static final Map<String, String> CHEST_FORM_SCRAPS = Map.of(
+			"minecraft:chests/woodland_mansion", "spring_flower",
+			"minecraft:chests/buried_treasure", "chen_huang",
+			"minecraft:chests/jungle_temple", "moss_beast",
+			"minecraft:chests/desert_pyramid", "komainu",
+			"minecraft:chests/underwater_ruin_big", "wen_yao",
+			"minecraft:chests/simple_dungeon", "ferocious",
+			"minecraft:chests/ancient_city", "dark_fury");
+
+	@SubscribeEvent
+	public static void onLootTableLoad(LootTableLoadEvent event) {
+		String formId = CHEST_FORM_SCRAPS.get(event.getName().toString());
+		if (formId == null)
+			return;
+		CompoundTag tag = new CompoundTag();
+		tag.putString(AncientKnowledgeScrapItem.TAG_FORM_ID, formId);
+		LootPool pool = LootPool.lootPool()
+				.setRolls(ConstantValue.exactly(1))
+				.add(LootItem.lootTableItem(MurmolModItems.ANCIENT_KNOWLEDGE_SCRAP.get())
+						.apply(SetCustomDataFunction.setCustomData(tag)))
+				.when(LootItemRandomChanceCondition.randomChance(0.33f))
+				.build();
+		event.getTable().addPool(pool);
+	}
+
+	/** 蚀铁狌：吃铜锭回血。手持铜锭右键消耗 1 个、回复 2 颗心，并播金属碎裂音效。 */
+	@SubscribeEvent
+	public static void onEatCopperIngot(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem event) {
+		Player player = event.getEntity();
+		if (player == null || player.level().isClientSide())
+			return;
+		if (getForm(player) != FeralForms.RUST_WEASEL)
+			return;
+		ItemStack stack = event.getItemStack();
+		if (!stack.is(Items.COPPER_INGOT))
+			return;
+		// 显形药效/囚笼等交互锁期间禁用
+		if (mcr.murmol.potion.RevealManager.isLocked(player))
+			return;
+		stack.shrink(1);
+		player.heal(4.0F);
+		player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+				net.minecraft.sounds.SoundEvents.COPPER_BREAK, SoundSource.PLAYERS, 1.0F,
+				0.9F + player.getRandom().nextFloat() * 0.2F);
+		player.displayClientMessage(Component.translatable("message.murmol.rust_weasel.copper"), true);
+		event.setCanceled(true);
+		event.setCancellationResult(net.minecraft.world.InteractionResult.sidedSuccess(false));
+	}
+
+	/** 蚀铁狌：避雷针。32 格内生成的闪电被引向最近的蚀铁狌玩家（落点转移到玩家头顶）。 */
+	private static void redirectLightning(net.minecraft.world.entity.LightningBolt bolt) {
+		if (!(bolt.level() instanceof ServerLevel server))
+			return;
+		double radiusSqr = 32.0D * 32.0D;
+		Player target = null;
+		double best = radiusSqr;
+		for (Player p : server.players()) {
+			if (getForm(p) != FeralForms.RUST_WEASEL)
+				continue;
+			if (p.isSpectator() || p.getAbilities().invulnerable || p.getAbilities().instabuild)
+				continue;
+			double d = p.distanceToSqr(bolt);
+			if (d < best) {
+				best = d;
+				target = p;
+			}
+		}
+		if (target != null) {
+			// 闪电落点拉到玩家身上（玩家有雷击免疫并回血，见 onLivingDamagePre）
+			bolt.moveTo(target.getX(), target.getY(), target.getZ(), bolt.getYRot(), bolt.getXRot());
+			bolt.xo = target.getX();
+			bolt.yo = target.getY();
+			bolt.zo = target.getZ();
 		}
 	}
 }

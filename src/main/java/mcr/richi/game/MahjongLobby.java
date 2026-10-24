@@ -259,7 +259,7 @@ public final class MahjongLobby {
 				if (st.phase == RichiTableState.PHASE_PLAYING)
 					return;
 			// 开局前自动清桌一次：清掉上一场残影/残留交互实体与延迟任务（对局结束、风盘被挖后遗留）
-			mcr.richi.MahjongTicker.clearAll(origin); // 开局前真清桌：清残留任务并释放上一局的 akochan 会话
+			mcr.richi.MahjongTicker.cancel(origin); // 只清残留任务；akochan 会话随桌保活（ensureSessions 复用并重发 start_game）
 			st.phase = RichiTableState.PHASE_WAITING; // 客户端按等待快照清掉桌面残影
 			FengPanBlock.clearDisplaysAt(level, origin);
 			RichiTableSync.broadcast(level, origin);

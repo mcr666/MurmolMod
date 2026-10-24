@@ -6,7 +6,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "murmol:murmol_soul",
+          "name": "murmol:lost_remnant_soul",
           "functions": [
             {
               "function": "minecraft:set_count",

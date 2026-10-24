@@ -10,7 +10,7 @@
     "X": { "item": "minecraft:iron_bars" },
     "I": { "item": "minecraft:iron_block" },
     "O": { "item": "minecraft:obsidian" },
-    "D": { "item": "murmol:murmol_soul" }
+    "D": { "item": "murmol:lost_remnant_soul" }
   },
   "result": {
     "id": "murmol:cage",

@@ -176,7 +176,7 @@ public final class VoiceCache {
 		if (dir != null && !dir.isDirectory())
 			dir.mkdirs();
 		try {
-			URLConnection conn = new URL(url).openConnection();
+			URLConnection conn = java.net.URI.create(url).toURL().openConnection();
 			conn.setConnectTimeout(8000);
 			conn.setReadTimeout(15000);
 			conn.setRequestProperty("User-Agent", "Mozilla/5.0 (MurmolMod voice)");

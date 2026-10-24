@@ -74,6 +74,7 @@ public class FeralFormModels {
 		event.registerLayerDefinition(mcr.murmol.client.model.WenYaoModel.LAYER_LOCATION, mcr.murmol.client.model.WenYaoModel::createBodyLayer);
 		event.registerLayerDefinition(mcr.murmol.client.model.FerociousModel.LAYER_LOCATION, mcr.murmol.client.model.FerociousModel::createBodyLayer);
 		event.registerLayerDefinition(mcr.murmol.client.model.DarkFuryModel.LAYER_LOCATION, mcr.murmol.client.model.DarkFuryModel::createBodyLayer);
+		event.registerLayerDefinition(mcr.murmol.client.model.RustWeaselModel.LAYER_LOCATION, mcr.murmol.client.model.RustWeaselModel::createBodyLayer);
 	}
 
 	@SubscribeEvent
@@ -86,6 +87,7 @@ public class FeralFormModels {
 		bakeBodyModel(event, "komainu", KomainuModel.class);
 		bakeBodyModel(event, "ferocious", mcr.murmol.client.model.FerociousModel.class);
 		bakeBodyModel(event, "dark_fury", mcr.murmol.client.model.DarkFuryModel.class);
+		bakeBodyModel(event, "rust_weasel", mcr.murmol.client.model.RustWeaselModel.class);
 		bakeBodyModel(event, "wen_yao", mcr.murmol.client.model.WenYaoModel.class);
 
 		bakeTailModel(event, "spring_flower_tail", Modelfurtals.class);

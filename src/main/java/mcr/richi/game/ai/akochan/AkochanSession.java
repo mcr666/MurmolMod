@@ -25,24 +25,11 @@ final class AkochanSession {
 	private final BlockingQueue<String> lines = new LinkedBlockingQueue<>();
 	private volatile boolean healthy = true;
 	private final int seatId;
-	/** 事件留痕（调试用）：config/richi/akochan/log_seat<id>.jsonl，记录发出的每条事件与收到的每行响应 */
-	private final java.io.PrintWriter trace;
 
 	private AkochanSession(Process proc, int seatId) {
 		this.proc = proc;
 		this.seatId = seatId;
 		this.stdin = new BufferedWriter(new OutputStreamWriter(proc.getOutputStream(), StandardCharsets.UTF_8));
-		java.io.PrintWriter t = null;
-		try {
-			t = new java.io.PrintWriter(new java.io.BufferedWriter(new java.io.OutputStreamWriter(
-					java.nio.file.Files.newOutputStream(AkochanConfig.get().workDir()
-							.resolve("log_seat" + seatId + ".jsonl"),
-							java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND),
-					StandardCharsets.UTF_8)), true);
-		} catch (IOException e) {
-			LogUtils.getLogger().warn("[Akochan] 留痕文件创建失败 seat={}", seatId, e);
-		}
-		this.trace = t;
 		Thread t2 = new Thread(this::readLoop, "akochan-reader-" + seatId);
 		t2.setDaemon(true);
 		t2.start();
@@ -52,7 +39,8 @@ final class AkochanSession {
 	static AkochanSession start(int seatId, String tacticsPath) {
 		AkochanConfig cfg = AkochanConfig.get();
 		try {
-			Path work = cfg.workDir();
+			// 全部转绝对路径：引擎收到相对 tactics 路径时会按它自己的工作目录（即本目录）再拼一层导致找不到文件
+			Path work = cfg.workDir().toAbsolutePath().normalize();
 			Path exe = Path.of(cfg.exePath);
 			if (!exe.isAbsolute())
 				exe = work.resolve(exe).normalize();
@@ -62,6 +50,8 @@ final class AkochanSession {
 			ProcessBuilder pb = new ProcessBuilder(exe.toString(), "pipe", tactics.toString(), String.valueOf(seatId));
 			pb.directory(work.toFile());
 			pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+			// 注意：不可设置 OMP_NUM_THREADS——实测该捆绑版引擎（MinGW libgomp）在设置任何线程数时都会死锁不响应；
+			// 不设置时引擎默认用满全部核心，多进程并发由系统调度，功能正常
 			return new AkochanSession(pb.start(), seatId);
 		} catch (IOException e) {
 			LogUtils.getLogger().error("[Akochan] 进程启动失败 seat={}", seatId, e);
@@ -83,8 +73,6 @@ final class AkochanSession {
 				stdin.write('\n');
 				stdin.flush();
 			}
-			if (trace != null)
-				trace.println(">> " + json);
 		} catch (IOException e) {
 			healthy = false;
 			LogUtils.getLogger().error("[Akochan] 事件发送失败 seat={}", seatId, e);
@@ -126,11 +114,8 @@ final class AkochanSession {
 		try (BufferedReader r = new BufferedReader(new InputStreamReader(proc.getInputStream(), StandardCharsets.UTF_8))) {
 			String line;
 			while ((line = r.readLine()) != null) {
-				if (!line.isBlank()) {
+				if (!line.isBlank())
 					lines.offer(line);
-					if (trace != null)
-						trace.println("<< " + line);
-				}
 			}
 		} catch (IOException ignored) {
 		} finally {

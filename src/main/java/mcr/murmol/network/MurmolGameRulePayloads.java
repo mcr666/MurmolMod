@@ -142,6 +142,7 @@ public class MurmolGameRulePayloads {
 			return TYPE;
 		}
 
+		@SuppressWarnings("unchecked")
 		public static void handleData(final SetMessage message, final IPayloadContext context) {
 			if (context.flow() == PacketFlow.SERVERBOUND && context.player() instanceof ServerPlayer player) {
 				context.enqueueWork(() -> {
@@ -172,6 +173,7 @@ public class MurmolGameRulePayloads {
 		return null;
 	}
 
+	@SuppressWarnings("unchecked")
 	private static Map<String, Object> snapshot(GameRules rules) {
 		Map<String, Object> values = new LinkedHashMap<>();
 		for (RuleDef def : RULES)

@@ -559,8 +559,8 @@ public final class MahjongTableClient {
 				protected net.minecraft.world.phys.Vec3 getPassengerAttachmentPoint(
 						net.minecraft.world.entity.Entity entity,
 						net.minecraft.world.entity.EntityDimensions dimensions, float f) {
-					// 骑乘点 = 载具上方 0.65 格：玩家中心在此、脚落载具所在表面（坐姿贴地但不沉入）
-					return new net.minecraft.world.phys.Vec3(0.0, 0.65, 0.0);
+					// 骑乘点 = 载具上方 0.60 格：玩家中心在此、脚落载具所在表面（坐姿贴地但不沉入）
+					return new net.minecraft.world.phys.Vec3(0.0, 0.60, 0.0);
 				}
 			};
 			seat.setId(--nextAvatarEntityId); // 客户端唯一负数 id

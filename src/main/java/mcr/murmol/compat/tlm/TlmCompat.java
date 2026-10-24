@@ -114,8 +114,15 @@ public final class TlmCompat {
 		level.addFreshEntity(maid);
 		maid.spawnExplosionParticle();
 		boolean queued = MahjongLobby.npcJoinTable(level, maid, origin);
+
+		if (!queued) {
+			// 入队失败（对局进行中/满员）：转为雀士工作状态，由 MaidPlayMahjongTask 自动重试入队
+			com.github.tartaricacid.touhoulittlemaid.entity.task.TaskManager
+				.findTask(TaskMahjongPlayer.UID)
+				.ifPresent(maid::setTask);
+		}
 		sp.sendSystemMessage(Component.literal("§6<幻星麻雀>§r 女仆已召唤并"
-				+ (queued ? "加入等候队列" : "释放（牌桌满/进行中，未入队）")));
+				+ (queued ? "加入等候队列" : "等待牌局结束自动入队（已设为雀士）")));
 		// 魂符转空并加冷却（同 TLM 释放语义）
 		sp.setItemInHand(hand, InitItems.SMART_SLAB_EMPTY.get().getDefaultInstance());
 		sp.getCooldowns().addCooldown(InitItems.SMART_SLAB_EMPTY.get(), 20);

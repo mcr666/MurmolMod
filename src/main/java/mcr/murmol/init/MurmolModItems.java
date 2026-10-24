@@ -41,6 +41,7 @@ public class MurmolModItems {
 	public static final DeferredItem<Item> ASTRAL_PLANKS;
 	public static final DeferredItem<Item> ASTRAL_LEAF;
 	public static final DeferredItem<Item> MURMOL_SOUL;
+	public static final DeferredItem<Item> BEAST_SOUL;
 	public static final DeferredItem<Item> THE_ASTRAL_TOME;
 	public static final DeferredItem<Item> ASTRAL_COMPASS;
 	public static final DeferredItem<Item> SOUL_BOTTLE;
@@ -109,7 +110,8 @@ public class MurmolModItems {
 		ASTRAL_LOG = block(MurmolModBlocks.ASTRAL_LOG);
 		ASTRAL_PLANKS = block(MurmolModBlocks.ASTRAL_PLANKS);
 		ASTRAL_LEAF = block(MurmolModBlocks.ASTRAL_LEAF);
-		MURMOL_SOUL = REGISTRY.register("murmol_soul", MurmolSoulItem::new);
+		MURMOL_SOUL = REGISTRY.register("lost_remnant_soul", MurmolSoulItem::new);
+		BEAST_SOUL = REGISTRY.register("beast_soul", mcr.murmol.item.BeastSoulItem::new);
 		THE_ASTRAL_TOME = REGISTRY.register("the_astral_tome", TheAstralTomeItem::new);
 		ASTRAL_COMPASS = REGISTRY.register("astral_compass", AstralCompassItem::new);
 		SOUL_BOTTLE = REGISTRY.register("soul_bottle", SoulBottleItem::new);

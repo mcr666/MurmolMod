@@ -293,6 +293,7 @@ public class FengPanBlock extends Block {
 	/** 移除桌面范围内的所有牌显示实体与座位标记，并清除服务端牌局状态 */
 	private static void killTableDisplays(Level level, BlockPos origin, Direction forward, Direction right) {
 		mcr.richi.game.RichiTableManager.remove(origin);
+		mcr.richi.game.ai.akochan.AkochanEngine.releaseAll(origin); // 真拆桌：释放 akochan 外部进程
 		clearDisplays(level, origin, forward, right);
 		// 牌局结束：恢复风盘占位模型（仅服务端 Level 有效）
 		if (level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
@@ -540,9 +541,10 @@ public class FengPanBlock extends Block {
 			String form = switch (mode) {
 				case "random" -> st.phase == RichiTableState.PHASE_PLAYING
 						? AVATAR_FORMS[level.random.nextInt(AVATAR_FORMS.length)]
+						// 非对局（终局/等待）保留已确定形态——含 npc：对局中的 Murmol NPC 座位不退回 stand 占位，
+						// 否则客户端会新建随机站位盔甲架，可能落到真实 AI 形象站位上重叠（局末一直错位）
 						: (st.aiAvatarForms[seat] != null && !st.aiAvatarForms[seat].isEmpty()
 								&& !"stand".equals(st.aiAvatarForms[seat])
-								&& !"npc".equals(st.aiAvatarForms[seat])
 								? st.aiAvatarForms[seat] : "stand");
 				case "human", "villager" -> mode;
 				default -> mode; // 指定形态

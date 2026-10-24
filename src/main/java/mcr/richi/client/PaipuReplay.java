@@ -140,7 +140,9 @@ public final class PaipuReplay {
 
 	/** 某一步的整桌快照（含驱动风盘实体所需全部字段） */
 	private static final class Snap {
+		@SuppressWarnings("unchecked")
 		final List<Integer>[] hands = new List[4];
+		@SuppressWarnings("unchecked")
 		final List<Integer>[] rivers = new List[4];
 		final String[] melds = new String[4];
 		final boolean[] riichi = new boolean[4];

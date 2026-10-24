@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "LLL",
+    "L L",
+    "LLL"
+  ],
+  "key": {
+    "L": { "item": "murmol:lost_remnant_soul" }
+  },
+  "result": {
+    "id": "murmol:beast_soul",
+    "count": 1
+  }
+}

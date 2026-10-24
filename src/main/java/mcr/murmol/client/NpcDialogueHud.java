@@ -49,7 +49,7 @@ public class NpcDialogueHud {
 					options.add(opt);
 		var font = Minecraft.getInstance().font;
 		int lineH = 14, padX = 8, padY = 5;
-		// ============ 选项框（橙色边框，贴屏幕右侧，与对话面板顶对齐） ============
+		// ============ 选项框（橙色边框，贴屏幕右侧上方） ============
 		String leaveLabel = "0·" + Component.translatable("gui.murmol.npc.act_leave").getString();
 		int optTextW = font.width(leaveLabel);
 		List<String> labels = new ArrayList<>();
@@ -60,11 +60,9 @@ public class NpcDialogueHud {
 		}
 		int optW = optTextW + padX * 2;
 		int optH = padY * 2 + (options.size() + 1) * lineH;
-		int panelH = padY * 2 + lineH * 2;
-		int panelY = guiGraphics.guiHeight() - 30 - panelH; // 底边贴经验条上方
-		int optX = guiGraphics.guiWidth() - optW - 2, optY = panelY;
+		int optX = guiGraphics.guiWidth() - optW - 4, optY = (guiGraphics.guiHeight() - optH) / 2; // 贴右侧垂直居中
 		guiGraphics.fill(optX, optY, optX + optW, optY + optH, 0x99000000);
-		int oc = 0xFFB8860B; // 橙色边框（保留）
+		int oc = 0xFFB8860B;
 		guiGraphics.fill(optX, optY, optX + optW, optY + 1, oc);
 		guiGraphics.fill(optX, optY + optH - 1, optX + optW, optY + optH, oc);
 		guiGraphics.fill(optX, optY, optX + 1, optY + optH, oc);
@@ -75,21 +73,32 @@ public class NpcDialogueHud {
 			y += lineH;
 		}
 		guiGraphics.drawString(font, leaveLabel, optX + padX, y + 3, 0xAAAAAA, true);
-		// ============ 对话面板（蓝色边框，宽度 = 内容两倍，底部居中贴经验条） ============
+		// ============ 对话面板（蓝色边框，底部居中贴经验条，自动换行） ============
 		String title = Component.translatable(NpcDialoguePayloads.clientTitle).getString();
 		String hint = Component.translatable(
 				options.isEmpty() ? "gui.murmol.npc.hint_leave" : "gui.murmol.npc.hint_keys").getString();
-		int contentW = Math.max(font.width(title), font.width(hint));
-		int panelW = Math.min((contentW + padX * 2) * 2, guiGraphics.guiWidth() - optW - 12);
+		int availW = guiGraphics.guiWidth() - optW - 20;
+		int panelW = Math.min(Math.max(font.width(title), font.width(hint)) + padX * 2, availW);
+		panelW = Math.max(panelW, 200);
+		// 自动换行
+		int textW = panelW - padX * 2;
+		List<net.minecraft.util.FormattedCharSequence> wrapped = font.split(
+				Component.translatable(NpcDialoguePayloads.clientTitle), textW);
+		int panelH = padY * 2 + wrapped.size() * lineH + lineH; // 标题行 + 提示行
+		int panelY = guiGraphics.guiHeight() - 30 - panelH;
 		int panelX = (guiGraphics.guiWidth() - panelW) / 2;
 		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, 0x99000000);
-		int bc = 0xFF4466CC; // 蓝色边框
+		int bc = 0xFF4466CC;
 		guiGraphics.fill(panelX, panelY, panelX + panelW, panelY + 1, bc);
 		guiGraphics.fill(panelX, panelY + panelH - 1, panelX + panelW, panelY + panelH, bc);
 		guiGraphics.fill(panelX, panelY, panelX + 1, panelY + panelH, bc);
 		guiGraphics.fill(panelX + panelW - 1, panelY, panelX + panelW, panelY + panelH, bc);
-		guiGraphics.drawCenteredString(font, title, panelX + panelW / 2, panelY + padY + 3, 0xFFFFFF);
-		guiGraphics.drawString(font, hint, panelX + padX, panelY + padY + lineH + 3, 0xAAAAAA, false);
+		int ty = panelY + padY;
+		for (net.minecraft.util.FormattedCharSequence wl : wrapped) {
+			guiGraphics.drawString(font, wl, panelX + padX, ty, 0xFFFFFF, false);
+			ty += lineH;
+		}
+		guiGraphics.drawString(font, hint, panelX + padX, ty + 3, 0xAAAAAA, false);
 	}
 
 	/** 面板显示期间每刻：打开任意 GUI / NPC 消失 / 玩家离开 6 格自动关闭；无 Screen 时吞掉快捷栏点击 */

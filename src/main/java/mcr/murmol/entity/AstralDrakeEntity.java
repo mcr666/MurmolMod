@@ -106,7 +106,7 @@ public class AstralDrakeEntity extends Monster {
 				return this.isTimeToAttack() && this.mob.distanceToSqr(entity) < (this.mob.getBbWidth() * this.mob.getBbWidth() + entity.getBbWidth()) && this.mob.getSensing().hasLineOfSight(entity);
 			}
 		});
-		this.targetSelector.addGoal(4, new NearestAttackableTargetGoal(this, Player.class, false, true) {
+		this.targetSelector.addGoal(4, new NearestAttackableTargetGoal<>(this, Player.class, false, true) {
 			@Override
 			public boolean canUse() {
 				double x = AstralDrakeEntity.this.getX();

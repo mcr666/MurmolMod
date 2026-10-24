@@ -6,9 +6,7 @@
   "category": "misc",
   "sort": 0,
   "recipe": [
-    ["", "", ""],
-    ["", "minecraft:compass", ""],
-    ["", "", ""]
+    ["minecraft:compass", "murmol:magic_shard"]
   ],
   "text": "唤星学会的产品，以指南针为底材锻造而成，针尖指向最近的**幻星瘟疫**。"
 }

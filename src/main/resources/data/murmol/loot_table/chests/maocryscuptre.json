@@ -70,7 +70,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "murmol:murmol_soul",
+          "name": "murmol:lost_remnant_soul",
           "weight": 1,
           "functions": [
             {
@@ -300,6 +300,30 @@
               "function": "minecraft:set_enchantments",
               "enchantments": {
                 "murmol:schrodinger": 1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:random_chance",
+          "chance": 0.05
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:enchanted_book",
+          "weight": 1,
+          "functions": [
+            {
+              "function": "minecraft:set_enchantments",
+              "enchantments": {
+                "murmol:soul_seeker": 1
               }
             }
           ]

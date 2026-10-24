@@ -95,6 +95,7 @@ public class RiichiGame {
 	private int claimDiscarder = -1;
 	private int claimTile = -1;
 	/** 各家可用响应选项（null = 无） */
+	@SuppressWarnings("unchecked")
 	private final List<String>[] claimOptions = new List[4];
 	/** 吃的组合缓存：选项 "chi:<idx>" → 手牌两张 code */
 	private final List<int[]> chiCombos = new ArrayList<>();
@@ -607,6 +608,11 @@ public class RiichiGame {
 				for (int seat = 0; seat < 4; seat++) {
 					if (seat == dsc || !isAkochan(seat))
 						continue;
+					// 本地预检：该座位对这张牌无可副露选项时不问引擎（省一次进程往返，避免每张牌都卡顿）
+					if (claimOptions[seat] == null || claimOptions[seat].isEmpty()) {
+						AkochanEngine.drain(origin, seat, level);
+						continue;
+					}
 					akochanClaimPending++;
 					final int as = seat;
 					AkochanEngine.decide(origin, as, actions -> handleAkochanClaim(as, actions), level);

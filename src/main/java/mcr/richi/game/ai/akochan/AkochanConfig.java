@@ -24,8 +24,8 @@ public final class AkochanConfig {
 	public String tacticsPath = "tactics.json";
 	/** 总开关（false 时 akochan 流派回落本地 AI） */
 	public boolean enabled = true;
-	/** 单次决策超时（毫秒）；超时回落 RiichiBot 本地决策 */
-	public int decisionTimeoutMs = 20000;
+	/** 单次决策超时（毫秒）；超时回落 RiichiBot 本地决策。60s：兜住 4 进程并发冷启动的首次决策 */
+	public int decisionTimeoutMs = 60000;
 
 	private static AkochanConfig instance;
 

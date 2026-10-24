@@ -1,7 +1,7 @@
 {
   "display": {
     "icon": {
-      "id": "murmol:murmol_soul"
+      "id": "murmol:lost_remnant_soul"
     },
     "title": {
       "translate": "advancements.feral_spirit.title"
@@ -20,7 +20,7 @@
       "conditions": {
         "items": [
           {
-            "items": "murmol:murmol_soul",
+            "items": "murmol:lost_remnant_soul",
             "count": {
               "min": 1,
               "max": 64

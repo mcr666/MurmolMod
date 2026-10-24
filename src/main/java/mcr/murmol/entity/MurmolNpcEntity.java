@@ -238,22 +238,27 @@ public class MurmolNpcEntity extends PathfinderMob implements MahjongParticipant
 	// 服务端按玩家记忆对话状态（menu 根菜单 / join 麻雀邀约 / reply_* 仅回复无选项），选择后重算选项执行
 	// ==================================================================
 
-	/** 各玩家当前对话状态（menu/join/reply_about/reply_soul；离开对话即移除） */
+	/** 各玩家当前对话状态（menu/join/reply_about/reply_soul/reply_letter；离开对话即移除） */
 	private static final java.util.Map<java.util.UUID, String> DIALOGUE_STATE = new java.util.HashMap<>();
+
+	/** 已领取过信后点棒奖励的玩家 */
+	private static final java.util.Set<java.util.UUID> LETTER_REWARDED = new java.util.HashSet<>();
 
 	/** 指定状态的选项动作列表（顺序 = 数字键 1..n；动作标签键 gui.murmol.npc.act_<动作>；空 = 仅可离开） */
 	private static java.util.List<String> optionsFor(String state) {
 		return switch (state) {
 			case "join" -> List.of("confirm_join", "back");
-			case "reply_about", "reply_soul" -> List.of(); // 叠加层回复：无数字选项，只能 0 离开
-			default -> List.of("join", "about", "soul");
+			case "reply_about", "reply_soul", "reply_letter" -> List.of(); // 叠加层回复：无数字选项，只能 0 离开
+			default -> List.of("join", "about", "soul", "letter");
 		};
 	}
 
 	private static String titleFor(String state) {
 		return switch (state) {
 			case "join" -> "gui.murmol.npc.title_join";
-			case "reply_about", "reply_soul" -> "gui.murmol.npc.reply_unavailable";
+			case "reply_about" -> "gui.murmol.npc.reply_unavailable";
+			case "reply_soul" -> "gui.murmol.npc.reply_soul";
+			case "reply_letter" -> "gui.murmol.npc.reply_letter";
 			default -> "gui.murmol.npc.title";
 		};
 	}
@@ -306,10 +311,27 @@ public class MurmolNpcEntity extends PathfinderMob implements MahjongParticipant
 					sp.sendSystemMessage(Component.literal("§c16 格内没有可加入的牌桌等候队列"));
 				}
 			}
-			case "about", "soul" -> {
+			case "about", "soul", "letter" -> {
 				// 叠加层回复：面板显示回复内容，无数字选项，只能 0 离开
-				DIALOGUE_STATE.put(sp.getUUID(), "about".equals(opts.get(index - 1)) ? "reply_about" : "reply_soul");
-				sendDialogue(sp, npc, DIALOGUE_STATE.get(sp.getUUID()));
+				String action = opts.get(index - 1);
+				String newState = switch (action) {
+					case "about" -> "reply_about";
+					case "soul" -> "reply_soul";
+					default -> "reply_letter";
+				};
+				// 点棒奖励：首次触发"信"选项时给予
+				if ("letter".equals(action) && !LETTER_REWARDED.contains(sp.getUUID())) {
+					LETTER_REWARDED.add(sp.getUUID());
+					var stick = net.minecraft.core.registries.BuiltInRegistries.ITEM
+							.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("richi", "mahjong_stick_1000"));
+					if (stick != null) {
+						sp.getInventory().add(new net.minecraft.world.item.ItemStack(stick, 3));
+						sp.sendSystemMessage(Component.literal("§6<Murmol>§r ")
+								.append(Component.translatable("gui.murmol.npc.letter_reward")));
+					}
+				}
+				DIALOGUE_STATE.put(sp.getUUID(), newState);
+				sendDialogue(sp, npc, newState);
 			}
 			default -> {
 			}

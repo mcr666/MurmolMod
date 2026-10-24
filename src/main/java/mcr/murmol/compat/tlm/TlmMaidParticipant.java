@@ -144,8 +144,11 @@ public final class TlmMaidParticipant implements MahjongParticipant {
 		if (!maid.level().dimension().equals(s.dim()))
 			return; // 跨维度：由 tickLevel 统一清理
 		// 归位：水平钉到站位 x/z；竖直落定到脚下实际表面（从当前高度向下找最近可站立面），
-		// 避免悬空（被顶起/站位下无支撑时自然落到实际地面/平台），不再保持悬空导致一直坠落动画
+		// 避免悬空（被顶起/站位下无支撑时自然落到实际地面/平台）
 		double ground = groundBelow(maid.level(), s.pos().x, s.pos().z, maid.getY());
+		// 兜底：脚下找不到可站立面且当前高于站位时，落回站位设计高度，杜绝悬空坠落
+		if (ground == maid.getY() && ground > s.pos().y + 0.01)
+			ground = s.pos().y;
 		maid.moveTo(s.pos().x, ground, s.pos().z, s.yaw(), maid.getXRot());
 		maid.yBodyRot = s.yaw();
 		maid.yHeadRot = s.yaw();
@@ -154,15 +157,16 @@ public final class TlmMaidParticipant implements MahjongParticipant {
 		maid.getNavigation().stop();
 		maid.setDeltaMovement(Vec3.ZERO);
 		maid.setJumping(false);
-		maid.fallDistance = 0; // 落定：清零下落距离，避免渲染持续的坠落姿态
+		maid.setOnGround(true); // 显式站定：onGround=false 会按坠落姿态渲染，置位后消除持续坠落动画
+		maid.fallDistance = 0; // 落定：清零下落距离
 	}
 
-	/** 该 (x,z) 处从 fromY 向下最近的可站立表面高度（第一个 blocksMotion 方块顶面）；无则返回 fromY（保持原位） */
+	/** 该 (x,z) 处从 fromY 向下最近的可站立表面高度（第一个顶面 sturdy 的方块）；无则返回 fromY（保持原位） */
 	private static double groundBelow(net.minecraft.world.level.Level level, double x, double z, double fromY) {
 		for (int y = net.minecraft.util.Mth.floor(fromY); y >= level.getMinBuildHeight(); y--) {
-			net.minecraft.world.level.block.state.BlockState bs = level.getBlockState(
-					new net.minecraft.core.BlockPos.MutableBlockPos(x, y, z));
-			if (!bs.isAir() && bs.blocksMotion())
+			net.minecraft.core.BlockPos.MutableBlockPos pos = new net.minecraft.core.BlockPos.MutableBlockPos(x, y, z);
+			net.minecraft.world.level.block.state.BlockState bs = level.getBlockState(pos);
+			if (!bs.isAir() && bs.isFaceSturdy(level, pos, net.minecraft.core.Direction.UP))
 				return y + 1.0;
 		}
 		return fromY;

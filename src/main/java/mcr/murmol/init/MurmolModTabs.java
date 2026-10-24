@@ -39,6 +39,7 @@ public class MurmolModTabs {
 			// ===== 变形系统 =====
 			// 各形态灵魂与魂之瓶
 			tabData.accept(MurmolModItems.MURMOL_SOUL.get());
+			tabData.accept(MurmolModItems.BEAST_SOUL.get());
 			tabData.accept(mcr.murmol.item.FormSoulItem.forForm("spring_flower"));
 			tabData.accept(mcr.murmol.item.FormSoulItem.forForm("chen_huang"));
 			tabData.accept(mcr.murmol.item.FormSoulItem.forForm("moss_beast"));
@@ -48,20 +49,6 @@ public class MurmolModTabs {
 			tabData.accept(mcr.murmol.item.FormSoulItem.forForm("ferocious"));
 			tabData.accept(mcr.murmol.item.FormSoulItem.forForm("dark_fury"));
 			tabData.accept(MurmolModItems.SOUL_BOTTLE.get());
-			// 药水（仅喷溅式，酿造见 MurmolModPotions）：
-			// 石化（地狱疣+石头）、显形 1 分钟（+摩摩尔之魂）/5 分钟（+红石）、
-			// 星幻感染（+幻星矿碎片）、创造冲击（+紫颂果）
-			for (var potion : new net.minecraft.world.item.alchemy.Potion[] {
-					MurmolModPotions.PETRIFY.get(),
-					MurmolModPotions.REVEAL.get(),
-					MurmolModPotions.REVEAL_LONG.get(),
-					MurmolModPotions.ASTRAL_INFECTION.get(),
-					MurmolModPotions.CREATIVE_SHOCK.get() }) {
-				net.minecraft.world.item.ItemStack splash = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SPLASH_POTION);
-				splash.set(net.minecraft.core.component.DataComponents.POTION_CONTENTS,
-						new net.minecraft.world.item.alchemy.PotionContents(net.minecraft.core.registries.BuiltInRegistries.POTION.wrapAsHolder(potion)));
-				tabData.accept(splash);
-			}
 			// 古代知识残页：每种形态各一份
 			tabData.accept(mcr.murmol.item.AncientKnowledgeScrapItem.forForm("spring_flower"));
 			tabData.accept(mcr.murmol.item.AncientKnowledgeScrapItem.forForm("chen_huang"));
@@ -129,6 +116,19 @@ public class MurmolModTabs {
 			tabData.accept(MurmolModItems.ASTRAL_CODEX.get());
 			tabData.accept(MurmolModItems.ASTRAL_MATRIX.get());
 			tabData.accept(MurmolModItems.PETAL.get());
+			// ===== 药水（喷溅式） =====
+			// 石化、显形 1 分钟 / 5 分钟、星幻感染、创造冲击（酿造见 MurmolModPotions）
+			for (var potion : new net.minecraft.world.item.alchemy.Potion[] {
+					MurmolModPotions.PETRIFY.get(),
+					MurmolModPotions.REVEAL.get(),
+					MurmolModPotions.REVEAL_LONG.get(),
+					MurmolModPotions.ASTRAL_INFECTION.get(),
+					MurmolModPotions.CREATIVE_SHOCK.get() }) {
+				net.minecraft.world.item.ItemStack splash = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SPLASH_POTION);
+				splash.set(net.minecraft.core.component.DataComponents.POTION_CONTENTS,
+						new net.minecraft.world.item.alchemy.PotionContents(net.minecraft.core.registries.BuiltInRegistries.POTION.wrapAsHolder(potion)));
+				tabData.accept(splash);
+			}
 			// ===== 刷怪蛋 =====
 			tabData.accept(MurmolModItems.ALFAR_SPAWN_EGG.get());
 			tabData.accept(MurmolModItems.ASTRAL_DRAKE_SPAWN_EGG.get());

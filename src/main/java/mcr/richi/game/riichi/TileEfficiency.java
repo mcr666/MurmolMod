@@ -714,7 +714,21 @@ public final class TileEfficiency {
 		Node14 correctRoot = search14(cur, tiles, left, stopAt);
 		Node14 incRoot = search14(cur + 1, tiles, left, stopAt + 1);
 
-		int bestIdx = n - 1, secondIdx = n - 1;
+		// 同一种牌可能同时存在普通牌与红五（0/10/20）：牌效率按 index 评估一次，
+		// 但被选中打出时优先打普通牌、保留红五宝牌
+		int[] prefDiscard = new int[34];
+		java.util.Arrays.fill(prefDiscard, -1);
+		for (int hi = 0; hi < n; hi++) {
+			int cc = handCodes.get(hi);
+			int dd = codeToIndex(cc);
+			if (prefDiscard[dd] < 0)
+				prefDiscard[dd] = hi;
+			else if (!(cc < 30 && cc % 10 == 0) && handCodes.get(prefDiscard[dd]) < 30
+					&& handCodes.get(prefDiscard[dd]) % 10 == 0)
+				prefDiscard[dd] = hi; // 已存红五，用普通牌替换（保留红五宝牌）
+		}
+
+		int bestIndex = codeToIndex(handCodes.get(n - 1)), secondIndex = bestIndex;
 		double bestScore = Double.NEGATIVE_INFINITY, secondScore = Double.NEGATIVE_INFINITY;
 		boolean[] seen = new boolean[34];
 		for (int hi = 0; hi < n; hi++) {
@@ -748,15 +762,16 @@ public final class TileEfficiency {
 			score += random.getAsDouble() * 0.01; // 微扰 tie-break
 			if (score > bestScore) {
 				secondScore = bestScore;
-				secondIdx = bestIdx;
+				secondIndex = bestIndex;
 				bestScore = score;
-				bestIdx = hi;
+				bestIndex = d;
 			} else if (score > secondScore) {
 				secondScore = score;
-				secondIdx = hi;
+				secondIndex = d;
 			}
 		}
-		return rank >= 1 ? secondIdx : bestIdx;
+		int pick = rank >= 1 ? secondIndex : bestIndex;
+		return prefDiscard[pick] >= 0 ? prefDiscard[pick] : pick;
 	}
 
 	// ==================================================================

@@ -72,7 +72,7 @@ public class SpiritTableBlock extends BaseEntityBlock {
 				takeTopItem(level, pos, state, player, inventory);
 				return ItemInteractionResult.SUCCESS;
 			}
-			if (stack.is(MurmolModItems.MURMOL_SOUL.get())) {
+			if (stack.is(MurmolModItems.BEAST_SOUL.get())) {
 				if (!level.isClientSide()) {
 					java.util.List<ItemStack> materials = new java.util.ArrayList<>();
 					boolean allFilled = true;
@@ -153,7 +153,7 @@ public class SpiritTableBlock extends BaseEntityBlock {
 								stack.shrink(1);
 							ItemStack soul = form.getSoulItem();
 							if (soul.isEmpty())
-								soul = new ItemStack(MurmolModItems.MURMOL_SOUL.get());
+								soul = new ItemStack(MurmolModItems.BEAST_SOUL.get());
 							if (!player.getInventory().add(soul))
 								player.drop(soul, false);
 							// 收取音效：装瓶声 + 灵魂入体的经验音

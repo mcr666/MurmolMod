@@ -37,7 +37,7 @@ false = 鸣牌更积极）。本目录附带两套预设，与默认 tactics.jso
 | `tactics_s6.json` | 6 鬼神境（Murmol NPC） | 默认 |
 
 想改某流派性格：用 aggressive/defensive 预设内容覆盖对应的 `tactics_s*.json`，重启生效。
-akochan 流派（7）恒用 `tacticsPath` 指向的默认文件。
+akochan 流派（7）恒用 `tacticsPath` 指向的默认文件。**村民形象例外**：恒用原 AI，不接外部引擎（随机形象抽到村民同样生效）。
 
 ## 安装方法
 

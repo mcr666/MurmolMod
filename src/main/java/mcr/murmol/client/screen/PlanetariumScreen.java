@@ -146,14 +146,14 @@ public class PlanetariumScreen extends Screen {
 					}
 					// 图标
 					ItemStack iconStack = resolveIcon(entry.icon);
-					if (!iconStack.isEmpty()) g.renderItem(iconStack, ox + 4, sy + 1);
+					if (!iconStack.isEmpty()) g.renderItem(iconStack, ox + 4, sy - 1);
 					// 文字
 					int textColor = selected ? 0xFFFFFF : (rowHover ? 0xEEEEEE : 0xCCCCCC);
 					String title = entry.title;
 					int maxTextW = SIDEBAR_W - ICON_TEXT_GAP - 4;
 					if (font.width(title) > maxTextW)
 						title = font.plainSubstrByWidth(title, maxTextW - 6) + "…";
-					g.drawString(font, title, ox + ICON_TEXT_GAP, sy, textColor, false);
+					g.drawString(font, title, ox + ICON_TEXT_GAP, sy + 3, textColor, false);
 					sy += ROW_H;
 					sidebarContentHeight += ROW_H;
 				}

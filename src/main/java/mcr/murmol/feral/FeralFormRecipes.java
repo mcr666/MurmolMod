@@ -31,7 +31,7 @@ public final class FeralFormRecipes {
 	private FeralFormRecipes() {}
 
 	/**
-	 * 为每个非人类形态生成「古代知识残页 + 摩摩尔之魂 + 形态祭品 → 形态灵魂物品」无序配方。
+	 * 为每个非人类形态生成「古代知识残页 + 妖兽的残魂 + 形态祭品 → 形态灵魂物品」无序配方。
 	 */
 	public static List<RecipeHolder<?>> scrapSoulRecipes() {
 		List<RecipeHolder<?>> recipes = new ArrayList<>();
@@ -44,7 +44,7 @@ public final class FeralFormRecipes {
 			NonNullList<Ingredient> ingredients = NonNullList.create();
 			// 残页：按 CUSTOM_DATA 中的 FormId 匹配对应形态（非严格，允许附带其他组件）
 			ingredients.add(DataComponentIngredient.of(false, AncientKnowledgeScrapItem.forForm(form.getId())));
-			ingredients.add(Ingredient.of(MurmolModItems.MURMOL_SOUL.get()));
+			ingredients.add(Ingredient.of(MurmolModItems.BEAST_SOUL.get()));
 			for (ItemStack material : form.getTransformMaterials())
 				ingredients.add(Ingredient.of(material.getItem()));
 			ShapelessRecipe recipe = new ShapelessRecipe("", CraftingBookCategory.MISC,

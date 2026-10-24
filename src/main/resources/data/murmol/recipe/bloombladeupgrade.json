@@ -1,7 +1,7 @@
 {
   "type": "minecraft:smithing_transform",
   "template": {
-    "item": "murmol:murmol_soul"
+    "item": "murmol:lost_remnant_soul"
   },
   "base": {
     "item": "murmol:blooming_blade"

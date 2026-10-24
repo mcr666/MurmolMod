@@ -34,6 +34,16 @@ public final class AkochanEngine {
 		return t;
 	});
 
+	static {
+		// 服务器退出时兜底杀掉全部引擎进程（守护线程不随 JVM 退出子进程）
+		Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+			for (Map<Integer, AkochanSession> seats : TABLES.values())
+				for (AkochanSession s : seats.values())
+					s.close();
+			TABLES.clear();
+		}, "akochan-shutdown"));
+	}
+
 	/** 开局为所有 AI 座位创建会话（按流派选 tactics；新会话补发 start_game） */
 	public static synchronized void ensureSessions(ServerLevel level, net.minecraft.core.BlockPos origin,
 			RichiTableState st) {
@@ -54,13 +64,19 @@ public final class AkochanEngine {
 		for (int i = 0; i < 4; i++)
 			names[i] = st.players[i] == null ? "AI" + i : st.players[i];
 		int created = 0;
+		int reused = 0;
 		for (int seat = 0; seat < 4; seat++) {
-			if (!st.aiSeat[seat])
+			// 村民形象恒用原 AI（外部引擎跳过该座位，isAkochan 判无会话即回落本地逻辑）
+			if (!st.aiSeat[seat] || "villager".equals(st.aiAvatarForms[seat]))
 				continue;
 			Map<Integer, AkochanSession> seats = TABLES.computeIfAbsent(key, k -> new HashMap<>());
-			if (seats.containsKey(seat) && seats.get(seat).healthy())
+			AkochanSession s = seats.get(seat);
+			if (s != null && s.healthy()) {
+				s.send(MjaiProtocolConverter.startGame(names, kyokuFirst)); // 保活复用：新对局重开记录
+				reused++;
 				continue;
-			AkochanSession s = AkochanSession.start(seat, tacticsFor(st.aiFlows[seat]));
+			}
+			s = AkochanSession.start(seat, tacticsFor(st.aiFlows[seat]));
 			if (s != null) {
 				seats.put(seat, s);
 				s.send(MjaiProtocolConverter.startGame(names, kyokuFirst));
@@ -70,7 +86,10 @@ public final class AkochanEngine {
 		StringBuilder mask = new StringBuilder();
 		for (boolean b : st.aiSeat)
 			mask.append(b ? '1' : '0');
-		com.mojang.logging.LogUtils.getLogger().info("[Akochan] 开局建会话：新建 {}（AI 座位 {}）", created, mask);
+		com.mojang.logging.LogUtils.getLogger().info("[Akochan] 开局建会话：新建 {} 复用 {}（AI 座位 {}）", created,
+				reused, mask);
+		if (created > 0)
+			notifyLoading(level, origin, created);
 	}
 
 	/**
@@ -86,6 +105,16 @@ public final class AkochanEngine {
 				return per;
 		}
 		return cfg.tacticsPath;
+	}
+
+	/** 冷启动提示：新建了引擎进程，向桌边 16 格玩家发动作栏提示（权重加载需数秒，首步决策较慢） */
+	private static void notifyLoading(ServerLevel level, net.minecraft.core.BlockPos origin, int created) {
+		var center = net.minecraft.world.phys.Vec3.atCenterOf(origin);
+		var box = new net.minecraft.world.phys.AABB(center.x - 16, center.y - 8, center.z - 8,
+				center.x + 16, center.y + 8, center.z + 16);
+		for (var p : level.getEntitiesOfClass(net.minecraft.server.level.ServerPlayer.class, box))
+			p.displayClientMessage(
+					net.minecraft.network.chat.Component.translatable("message.richi.akochan_loading", created), true);
 	}
 
 	/** 清桌释放该桌全部会话 */
@@ -140,8 +169,15 @@ public final class AkochanEngine {
 			return;
 		}
 		long timeout = AkochanConfig.get().decisionTimeoutMs;
+		long t0 = System.currentTimeMillis();
 		POOL.submit(() -> {
 			List<MjaiProtocolConverter.Action> result = s.request(timeout);
+			long ms = System.currentTimeMillis() - t0;
+			if (result == null)
+				com.mojang.logging.LogUtils.getLogger().warn(
+						"[Akochan] 决策超时回落本地 AI：seat={} 等待={}ms 超时上限={}ms", seat, ms, timeout);
+			else if (ms > 3000)
+				com.mojang.logging.LogUtils.getLogger().info("[Akochan] 决策耗时偏长：seat={} {}ms", seat, ms);
 			level.getServer().execute(() -> serverThreadCallback.accept(result));
 		});
 	}
