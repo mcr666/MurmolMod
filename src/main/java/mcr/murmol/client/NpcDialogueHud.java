@@ -120,7 +120,7 @@ public class NpcDialogueHud {
 			drainHotbarClicks();
 	}
 
-	/** 吞掉快捷栏各键的点击计数，防止数字键同时切换快捷栏（同 MahjongHud） */
+	/** 吞掉快捷栏各键的点击计数，防止数字键同时切换快捷栏 */
 	private static void drainHotbarClicks() {
 		for (var key : Minecraft.getInstance().options.keyHotbarSlots) {
 			while (key.consumeClick()) {

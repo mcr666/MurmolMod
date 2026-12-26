@@ -20,10 +20,6 @@ public class MurmolModTabs {
 			// ===== 照妖镜 =====
 			// 举起照妖镜对准化形之人可照出原形（变回人类）；潜行右键可贴墙放置
 			tabData.accept(MurmolModItems.TOTEMOF_FALLEN.get());
-			// ===== 幻星麻雀 =====
-			tabData.accept(mcr.richi.MahjongItems.FENG_PAN.get()); // 风盘（麻雀牌桌）
-			tabData.accept(mcr.richi.MahjongTileItem.create(-1)); // 未知牌（背面）
-			tabData.accept(mcr.richi.MahjongItems.ITEMS.get(0).get()); // 点棒 1000（立直宣言用）
 			// ===== 系统道具 =====
 			// 陌生的来信：首次进入世界时给予，手持右键阅读
 			tabData.accept(MurmolModItems.STRANGE_LETTER.get());

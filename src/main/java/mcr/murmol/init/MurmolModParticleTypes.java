@@ -18,6 +18,4 @@ public class MurmolModParticleTypes {
 	public static final DeferredHolder<ParticleType<?>, SimpleParticleType> ASTRAL_EFFECT = REGISTRY.register("astral_effect", () -> new SimpleParticleType(true));
 	public static final DeferredHolder<ParticleType<?>, SimpleParticleType> SPITEFFECT = REGISTRY.register("spiteffect", () -> new SimpleParticleType(true));
 	public static final DeferredHolder<ParticleType<?>, SimpleParticleType> ASTRAL_BURST = REGISTRY.register("astral_burst", () -> new SimpleParticleType(false));
-	public static final DeferredHolder<ParticleType<?>, SimpleParticleType> FENG_PAN_EDGE = REGISTRY.register("fengpan_edge", () -> new SimpleParticleType(false));
-	public static final DeferredHolder<ParticleType<?>, SimpleParticleType> RIICHI_BURST = REGISTRY.register("riichi_burst", () -> new SimpleParticleType(false));
 }

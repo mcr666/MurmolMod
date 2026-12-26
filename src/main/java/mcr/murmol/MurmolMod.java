@@ -47,11 +47,8 @@ public class MurmolMod {
 		// End of user code block mod constructor
 		// 触发游戏规则静态注册（引用静态字段才会执行 <clinit>；class.getName() 仅加载类不初始化）
 		java.util.Objects.requireNonNull(mcr.murmol.init.MurmolModGameRules.REQUIRE_FORM_UNLOCKED, "gamerules");
-		java.util.Objects.requireNonNull(mcr.richi.RichiGameRules.USE_AKOCHAN, "akochan gamerule");
 		NeoForge.EVENT_BUS.register(this);
 		modEventBus.addListener(this::registerNetworking);
-		// TLM 联动延后到 CommonSetup：构造阶段触碰 TLM 实体类会在注册表冻结前后竞态崩溃
-		modEventBus.addListener(this::onCommonSetup);
 		MurmolModSounds.REGISTRY.register(modEventBus);
 		MurmolModBlocks.REGISTRY.register(modEventBus);
 		MurmolModBlockEntities.REGISTRY.register(modEventBus);
@@ -65,25 +62,6 @@ public class MurmolMod {
 		MurmolModParticleTypes.REGISTRY.register(modEventBus);
 		MurmolModAttributes.REGISTRY.register(modEventBus);
 		MurmolModRecipeSerializers.REGISTRY.register(modEventBus);
-		// 麻雀内容（移植测试，注册在 mcr.mahjong 包）
-		mcr.richi.MahjongItems.REGISTRY.register(modEventBus);
-		mcr.richi.MahjongBlocks.REGISTRY.register(modEventBus);
-		mcr.richi.MahjongBlockEntities.REGISTRY.register(modEventBus);
-		mcr.richi.MahjongComponents.COMPONENTS.register(modEventBus);
-		mcr.richi.MahjongLoot.TYPES.register(modEventBus); // 随机牌面 loot function（战利品表用）
-		// 麻雀回合倒计时叠加层 payload（须在 RegisterPayloadHandlersEvent 前注册）
-		mcr.richi.network.MahjongCountdownPayload.register();
-		// 风盘点播唱片（右击风盘临时压制原版 BGM 播放唱片内容）
-		mcr.richi.network.FengPanMusicPayload.register();
-		// 麻雀大厅（等待队列/管理）与对局进行 payload
-		mcr.richi.network.MahjongLobbyPayloads.register();
-		mcr.richi.network.MahjongGamePayloads.register();
-		// 麻雀结算界面（和牌结算/终局结算）+ 点数变化界面
-		mcr.richi.network.MahjongSettlementPayload.register();
-		mcr.richi.network.MahjongPointDeltaPayload.register();
-		// 麻雀牌局渲染状态包（服务端过滤后整桌快照，客户端自建显示实体）
-		mcr.richi.network.MahjongTablePayload.register();
-		mcr.richi.network.PaipuPayload.register();
 		// Murmol NPC 对话叠加层 payload
 		mcr.murmol.network.NpcDialoguePayloads.register();
 		// 灵气指南针目标同步（服务端定位最近幻星瘟疫群系）
@@ -100,13 +78,7 @@ public class MurmolMod {
 		// FirstPersonModel 联动（客户端，软依赖）：第一人称兽身头部隐藏 + 后向偏移 0.5 格
 		if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient())
 			mcr.murmol.compat.FPMCompat.register();
-		// TouhouLittleMaid 联动（软依赖）：女仆可参与麻雀牌局；未安装时全部联动逻辑静默跳过
-		// 改为在 CommonSetup 阶段执行（见 onCommonSetup），构造阶段不能触碰 TLM 实体类
 		// End of user code block mod init
-	}
-
-	private void onCommonSetup(net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent event) {
-		event.enqueueWork(mcr.murmol.compat.TlmCompatBridge::init);
 	}
 
 	// Start of user code block mod methods

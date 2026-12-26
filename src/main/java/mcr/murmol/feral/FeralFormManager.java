@@ -2,6 +2,7 @@ package mcr.murmol.feral;
 
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -1011,7 +1012,7 @@ public class FeralFormManager {
 	}
 
 	@SubscribeEvent
-	public static void onLivingDamagePre(LivingDamageEvent.Pre event) {
+	public static void onLivingDamagePre(LivingIncomingDamageEvent event) {
 		LivingEntity target = event.getEntity();
 		if (target == null)
 			return;

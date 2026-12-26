@@ -12,8 +12,6 @@ import mcr.murmol.client.particle.SpiteffectParticle;
 import mcr.murmol.client.particle.EightparticleParticle;
 import mcr.murmol.client.particle.AstralEffectParticle;
 import mcr.murmol.client.particle.AstralBurstParticle;
-import mcr.murmol.client.particle.FengPanEdgeParticle;
-import mcr.murmol.client.particle.RiichiBurstParticle;
 
 @EventBusSubscriber(Dist.CLIENT)
 public class MurmolModParticles {
@@ -23,7 +21,5 @@ public class MurmolModParticles {
 		event.registerSpriteSet(MurmolModParticleTypes.ASTRAL_EFFECT.get(), AstralEffectParticle::provider);
 		event.registerSpriteSet(MurmolModParticleTypes.SPITEFFECT.get(), SpiteffectParticle::provider);
 		event.registerSpriteSet(MurmolModParticleTypes.ASTRAL_BURST.get(), AstralBurstParticle::provider);
-		event.registerSpriteSet(MurmolModParticleTypes.FENG_PAN_EDGE.get(), FengPanEdgeParticle::provider);
-		event.registerSpriteSet(MurmolModParticleTypes.RIICHI_BURST.get(), RiichiBurstParticle::provider);
 	}
 }

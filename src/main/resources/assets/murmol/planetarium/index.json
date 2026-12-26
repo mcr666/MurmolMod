@@ -36,15 +36,6 @@
         "misc/potions",
         "misc/enchantments"
       ]
-    },
-    {
-      "id": "mahjong",
-      "title": "唤星麻雀",
-      "entries": [
-        "mahjong/mahjong",
-        "mahjong/yaku",
-        "mahjong/feng_pan"
-      ]
     }
   ]
 }
